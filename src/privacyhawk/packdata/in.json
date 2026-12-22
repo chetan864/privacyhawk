@@ -1,0 +1,34 @@
+{
+  "id": "in",
+  "scope": "local",
+  "law": "India: DPDP Act 2023 and DPDP Rules 2025",
+  "detectors": [
+    "aadhaar",
+    "pan",
+    "phone_in",
+    "upi",
+    "gstin",
+    "voter_id",
+    "passport_in",
+    "ifsc",
+    "email",
+    "card"
+  ],
+  "hints": [
+    "person_name",
+    "dob",
+    "address",
+    "gender",
+    "account_number",
+    "ip_address",
+    "location",
+    "health",
+    "belief",
+    "biometric",
+    "passport"
+  ],
+  "retention_note": "Erase personal data once its purpose is served or consent is withdrawn. The Rules set erasure after 3 years of inactivity for large e-commerce, gaming and social media platforms (with 48 hours' notice), and ask that logs be kept at least 1 year. Full penalties apply from May 13, 2027.",
+  "sensitive_note": "Children's data (under 18) needs verifiable parental consent.",
+  "children_age": 18,
+  "tagline": "DPDP fines go up to ₹250 crore, and most firms don't know where their personal data lives."
+}

@@ -1,0 +1,27 @@
+{
+  "id": "us",
+  "scope": "global",
+  "law": "US: state privacy laws (CCPA/CPRA and others), GLBA for finance",
+  "detectors": [
+    "ssn",
+    "phone_us",
+    "email",
+    "card",
+    "phone_intl"
+  ],
+  "hints": [
+    "person_name",
+    "dob",
+    "address",
+    "gender",
+    "account_number",
+    "ip_address",
+    "location",
+    "health",
+    "belief",
+    "biometric",
+    "passport"
+  ],
+  "retention_note": "CPRA requires you to disclose how long each category is kept and not keep it longer than needed.",
+  "sensitive_note": "SSNs, card numbers with codes and precise location are sensitive personal information under CPRA."
+}

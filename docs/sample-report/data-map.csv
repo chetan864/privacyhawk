@@ -1,0 +1,29 @@
+table,column,what,sensitivity,scope,laws,found_by,hits,checked,share,masked_examples,notes
+core_banking.db:intl_customers,iban,IBAN (bank account),high,Global,EU UK,values,148,148,100%,XXXXXXXXXXXXXXXXXX8441 | XXXXXXXXXXXXXXXXXX6825 | XXXXXXXXXXXXXXXXXX3508,Mod-97 check must pass.
+core_banking.db:intl_customers,nhs_number,UK NHS number,high,Global,UK,values,69,69,100%,XXX XXX X240 | XXX XXX X196 | XXX XXX X991,Written 3-3-4 and mod-11 check must pass; bare 10-digit numbers are left to phone rules or your own column rule.
+core_banking.db:intl_customers,ni_number,UK National Insurance number,high,Global,UK,values,69,69,100%,XXXXXXX2C | XXXXXXX3C | XXXXXXX5D,
+core_banking.db:intl_customers,nric,Singapore NRIC/FIN,high,Global,SG,values,71,71,100%,XXXXXXXXH | XXXXXXXXJ | XXXXXXXXI,
+core_banking.db:intl_customers,ssn,US Social Security number,high,Global,US,values,81,81,100%,XXX-XX-9997 | XXX-XX-7216 | XXX-XX-5750,
+core_banking.db:payments,account_no,Bank account number,high,Both,IN EU US UK SG,column name,0,300,0%,,Flagged by the column's name. Check what it holds.
+core_banking.db:payments,card_number,Payment card number,high,Both,IN EU US UK SG,values,300,300,100%,XXXX XXXX XXXX 4299 | XXXX XXXX XXXX 2698 | XXXX XXXX XXXX 8463,Luhn check must pass.
+customers.csv,aadhaar_no,Aadhaar number,high,Local,IN,values,300,300,100%,XXXX XXXX 9131 | XXXX XXXX 3782 | XXXX XXXX 8955,Verhoeff check digit must pass.
+customers.csv,dob,Date of birth,high,Both,IN EU US UK SG,column name,0,300,0%,,Flagged by the column's name. Check what it holds. 21 of 300 sampled birth dates are under 18. Children's data needs verifiable parental consent (IN).
+customers.csv,pan,PAN,high,Local,IN,values,300,300,100%,XXXXXXXX6S | XXXXXXXX4O | XXXXXXXX8S,
+support_tickets.jsonl,message,Aadhaar number,high,Local,IN,free text,51,300,17%,XXXX XXXX 6011 | XXXX XXXX 8784 | XXXX XXXX 8945,"Found inside text, not as a column of its own. Mask it or move it out of free text. Verhoeff check digit must pass."
+vendors.xlsx:vendors,owner_pan,PAN,high,Local,IN,values,60,60,100%,XXXXXXXX1F | XXXXXXXX6W | XXXXXXXX9Y,
+core_banking.db:intl_customers,email,Email address,medium,Both,IN EU US UK SG,values,300,300,100%,u***@example.org,
+core_banking.db:intl_customers,name,Person's name,medium,Both,IN EU US UK SG,column name,0,300,0%,,Flagged by the column's name. Check what it holds.
+core_banking.db:intl_customers,phone,International phone number,medium,Global,EU US UK SG,values,300,300,100%,+XX XX XXXX674 | +X XXX-XXX-X514 | +XX XX XXXX189,"Needs a + country code, so it never clashes with Indian numbers."
+core_banking.db:payments,merchant_gstin,GSTIN,medium,Local,IN,values,300,300,100%,XXXXXXXXXXXXXZD | XXXXXXXXXXXXXZV | XXXXXXXXXXXXXZR,Check digit must pass; a sole proprietor's GSTIN contains their PAN.
+customers.csv,customer_ref,Indian mobile number,medium,Local,IN,your rule,0,300,0%,,You marked this column in privacyhawk.toml.
+customers.csv,email,Email address,medium,Both,IN EU US UK SG,values,300,300,100%,e***@example.in | d***@example.in | s***@example.in,
+customers.csv,full_name,Person's name,medium,Both,IN EU US UK SG,column name,0,300,0%,,Flagged by the column's name. Check what it holds.
+customers.csv,mobile,Indian mobile number,medium,Local,IN,values,300,300,100%,+XX XXXXXXX301 | XXXXXXX219 | XXXXXXX118,
+customers.csv,upi_id,UPI ID,medium,Local,IN,values,300,300,100%,e***@oksbi | d***@paytm | s***@oksbi,Handle must be a known UPI app or bank.
+support_tickets.jsonl,customer.name,Person's name,medium,Both,IN EU US UK SG,column name,0,300,0%,,Flagged by the column's name. Check what it holds.
+support_tickets.jsonl,message,Email address,medium,Both,IN EU US UK SG,free text,60,300,20%,o***@example.com | w***@example.com | n***@example.com,"Found inside text, not as a column of its own. Mask it or move it out of free text."
+support_tickets.jsonl,message,Indian mobile number,medium,Local,IN,free text,55,300,18%,XXXXXXX187 | XXXXXXX647 | XXXXXXX507,"Found inside text, not as a column of its own. Mask it or move it out of free text."
+vendors.xlsx:vendors,contact_email,Email address,medium,Both,IN EU US UK SG,values,60,60,100%,a***@vendor.example,
+vendors.xlsx:vendors,gstin,GSTIN,medium,Local,IN,values,60,60,100%,XXXXXXXXXXXXXZG | XXXXXXXXXXXXXZ5 | XXXXXXXXXXXXXZ3,Check digit must pass; a sole proprietor's GSTIN contains their PAN.
+vendors.xlsx:vendors,vendor_name,Person's name,medium,Both,IN EU US UK SG,column name,0,60,0%,,Flagged by the column's name. Check what it holds.
+core_banking.db:payments,ifsc,IFSC (bank branch),low,Local,IN,values,300,300,100%,XXXXXXX8196 | XXXXXXX0672 | XXXXXXX7522,"Not personal alone, but links an account number to a bank."

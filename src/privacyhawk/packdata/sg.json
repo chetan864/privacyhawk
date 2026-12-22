@@ -1,0 +1,26 @@
+{
+  "id": "sg",
+  "scope": "global",
+  "law": "Singapore: PDPA",
+  "detectors": [
+    "nric",
+    "email",
+    "card",
+    "phone_intl"
+  ],
+  "hints": [
+    "person_name",
+    "dob",
+    "address",
+    "gender",
+    "account_number",
+    "ip_address",
+    "location",
+    "health",
+    "belief",
+    "biometric",
+    "passport"
+  ],
+  "retention_note": "Retention limitation: stop keeping data once its purpose is no longer served.",
+  "sensitive_note": "Collecting full NRIC numbers is restricted under PDPC's NRIC advisory."
+}

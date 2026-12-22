@@ -1,0 +1,754 @@
+{
+  "tool": "privacyhawk",
+  "version": "0.1.0",
+  "as_of": "2026-12-22",
+  "switch": {
+    "region": "both",
+    "packs": [
+      {
+        "id": "in",
+        "scope": "local",
+        "law": "India: DPDP Act 2023 and DPDP Rules 2025",
+        "origin": "built in"
+      },
+      {
+        "id": "eu",
+        "scope": "global",
+        "law": "EU: GDPR",
+        "origin": "built in"
+      },
+      {
+        "id": "us",
+        "scope": "global",
+        "law": "US: state privacy laws (CCPA/CPRA and others), GLBA for finance",
+        "origin": "built in"
+      },
+      {
+        "id": "uk",
+        "scope": "global",
+        "law": "UK: UK GDPR and Data Protection Act 2018",
+        "origin": "built in"
+      },
+      {
+        "id": "sg",
+        "scope": "global",
+        "law": "Singapore: PDPA",
+        "origin": "built in"
+      }
+    ]
+  },
+  "sample_rows": 1000,
+  "threshold": 0.3,
+  "summary": {
+    "tables_scanned": 5,
+    "columns_with_personal_data": 26,
+    "high_sensitivity_columns": 12,
+    "findings_by_scope": {
+      "Global": 6,
+      "Both": 11,
+      "Local": 11
+    },
+    "rows_past_keep_until": 149,
+    "columns_with_children": 1,
+    "errors": 0
+  },
+  "tables": [
+    {
+      "table": "core_banking.db:intl_customers",
+      "columns": 10,
+      "personal_columns": 8
+    },
+    {
+      "table": "core_banking.db:payments",
+      "columns": 7,
+      "personal_columns": 4
+    },
+    {
+      "table": "customers.csv",
+      "columns": 12,
+      "personal_columns": 8
+    },
+    {
+      "table": "support_tickets.jsonl",
+      "columns": 5,
+      "personal_columns": 2
+    },
+    {
+      "table": "vendors.xlsx:vendors",
+      "columns": 6,
+      "personal_columns": 4
+    }
+  ],
+  "findings": [
+    {
+      "table": "core_banking.db:intl_customers",
+      "column": "iban",
+      "kind": "iban",
+      "label": "IBAN (bank account)",
+      "sensitivity": "high",
+      "scope": "Global",
+      "laws": [
+        "EU",
+        "UK"
+      ],
+      "evidence": "values",
+      "hits": 148,
+      "checked": 148,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXXXXXXXXXXXXX8441",
+        "XXXXXXXXXXXXXXXXXX6825",
+        "XXXXXXXXXXXXXXXXXX3508"
+      ],
+      "notes": [
+        "Mod-97 check must pass."
+      ]
+    },
+    {
+      "table": "core_banking.db:intl_customers",
+      "column": "nhs_number",
+      "kind": "nhs",
+      "label": "UK NHS number",
+      "sensitivity": "high",
+      "scope": "Global",
+      "laws": [
+        "UK"
+      ],
+      "evidence": "values",
+      "hits": 69,
+      "checked": 69,
+      "share": 1.0,
+      "masked_examples": [
+        "XXX XXX X240",
+        "XXX XXX X196",
+        "XXX XXX X991"
+      ],
+      "notes": [
+        "Written 3-3-4 and mod-11 check must pass; bare 10-digit numbers are left to phone rules or your own column rule."
+      ]
+    },
+    {
+      "table": "core_banking.db:intl_customers",
+      "column": "ni_number",
+      "kind": "nino",
+      "label": "UK National Insurance number",
+      "sensitivity": "high",
+      "scope": "Global",
+      "laws": [
+        "UK"
+      ],
+      "evidence": "values",
+      "hits": 69,
+      "checked": 69,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXX2C",
+        "XXXXXXX3C",
+        "XXXXXXX5D"
+      ],
+      "notes": []
+    },
+    {
+      "table": "core_banking.db:intl_customers",
+      "column": "nric",
+      "kind": "nric",
+      "label": "Singapore NRIC/FIN",
+      "sensitivity": "high",
+      "scope": "Global",
+      "laws": [
+        "SG"
+      ],
+      "evidence": "values",
+      "hits": 71,
+      "checked": 71,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXXXH",
+        "XXXXXXXXJ",
+        "XXXXXXXXI"
+      ],
+      "notes": []
+    },
+    {
+      "table": "core_banking.db:intl_customers",
+      "column": "ssn",
+      "kind": "ssn",
+      "label": "US Social Security number",
+      "sensitivity": "high",
+      "scope": "Global",
+      "laws": [
+        "US"
+      ],
+      "evidence": "values",
+      "hits": 81,
+      "checked": 81,
+      "share": 1.0,
+      "masked_examples": [
+        "XXX-XX-9997",
+        "XXX-XX-7216",
+        "XXX-XX-5750"
+      ],
+      "notes": []
+    },
+    {
+      "table": "core_banking.db:payments",
+      "column": "account_no",
+      "kind": "account_number",
+      "label": "Bank account number",
+      "sensitivity": "high",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "column name",
+      "hits": 0,
+      "checked": 300,
+      "share": 0.0,
+      "masked_examples": [],
+      "notes": [
+        "Flagged by the column's name. Check what it holds."
+      ]
+    },
+    {
+      "table": "core_banking.db:payments",
+      "column": "card_number",
+      "kind": "card",
+      "label": "Payment card number",
+      "sensitivity": "high",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXX XXXX XXXX 4299",
+        "XXXX XXXX XXXX 2698",
+        "XXXX XXXX XXXX 8463"
+      ],
+      "notes": [
+        "Luhn check must pass."
+      ]
+    },
+    {
+      "table": "customers.csv",
+      "column": "aadhaar_no",
+      "kind": "aadhaar",
+      "label": "Aadhaar number",
+      "sensitivity": "high",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXX XXXX 9131",
+        "XXXX XXXX 3782",
+        "XXXX XXXX 8955"
+      ],
+      "notes": [
+        "Verhoeff check digit must pass."
+      ]
+    },
+    {
+      "table": "customers.csv",
+      "column": "dob",
+      "kind": "dob",
+      "label": "Date of birth",
+      "sensitivity": "high",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "column name",
+      "hits": 0,
+      "checked": 300,
+      "share": 0.0,
+      "masked_examples": [],
+      "notes": [
+        "Flagged by the column's name. Check what it holds.",
+        "21 of 300 sampled birth dates are under 18. Children's data needs verifiable parental consent (IN)."
+      ]
+    },
+    {
+      "table": "customers.csv",
+      "column": "pan",
+      "kind": "pan",
+      "label": "PAN",
+      "sensitivity": "high",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXXX6S",
+        "XXXXXXXX4O",
+        "XXXXXXXX8S"
+      ],
+      "notes": []
+    },
+    {
+      "table": "support_tickets.jsonl",
+      "column": "message",
+      "kind": "aadhaar",
+      "label": "Aadhaar number",
+      "sensitivity": "high",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "free text",
+      "hits": 51,
+      "checked": 300,
+      "share": 0.17,
+      "masked_examples": [
+        "XXXX XXXX 6011",
+        "XXXX XXXX 8784",
+        "XXXX XXXX 8945"
+      ],
+      "notes": [
+        "Found inside text, not as a column of its own. Mask it or move it out of free text.",
+        "Verhoeff check digit must pass."
+      ]
+    },
+    {
+      "table": "vendors.xlsx:vendors",
+      "column": "owner_pan",
+      "kind": "pan",
+      "label": "PAN",
+      "sensitivity": "high",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 60,
+      "checked": 60,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXXX1F",
+        "XXXXXXXX6W",
+        "XXXXXXXX9Y"
+      ],
+      "notes": []
+    },
+    {
+      "table": "core_banking.db:intl_customers",
+      "column": "email",
+      "kind": "email",
+      "label": "Email address",
+      "sensitivity": "medium",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "u***@example.org"
+      ],
+      "notes": []
+    },
+    {
+      "table": "core_banking.db:intl_customers",
+      "column": "name",
+      "kind": "person_name",
+      "label": "Person's name",
+      "sensitivity": "medium",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "column name",
+      "hits": 0,
+      "checked": 300,
+      "share": 0.0,
+      "masked_examples": [],
+      "notes": [
+        "Flagged by the column's name. Check what it holds."
+      ]
+    },
+    {
+      "table": "core_banking.db:intl_customers",
+      "column": "phone",
+      "kind": "phone_intl",
+      "label": "International phone number",
+      "sensitivity": "medium",
+      "scope": "Global",
+      "laws": [
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "+XX XX XXXX674",
+        "+X XXX-XXX-X514",
+        "+XX XX XXXX189"
+      ],
+      "notes": [
+        "Needs a + country code, so it never clashes with Indian numbers."
+      ]
+    },
+    {
+      "table": "core_banking.db:payments",
+      "column": "merchant_gstin",
+      "kind": "gstin",
+      "label": "GSTIN",
+      "sensitivity": "medium",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXXXXXXXXZD",
+        "XXXXXXXXXXXXXZV",
+        "XXXXXXXXXXXXXZR"
+      ],
+      "notes": [
+        "Check digit must pass; a sole proprietor's GSTIN contains their PAN."
+      ]
+    },
+    {
+      "table": "customers.csv",
+      "column": "customer_ref",
+      "kind": "phone_in",
+      "label": "Indian mobile number",
+      "sensitivity": "medium",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "your rule",
+      "hits": 0,
+      "checked": 300,
+      "share": 0.0,
+      "masked_examples": [],
+      "notes": [
+        "You marked this column in privacyhawk.toml."
+      ]
+    },
+    {
+      "table": "customers.csv",
+      "column": "email",
+      "kind": "email",
+      "label": "Email address",
+      "sensitivity": "medium",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "e***@example.in",
+        "d***@example.in",
+        "s***@example.in"
+      ],
+      "notes": []
+    },
+    {
+      "table": "customers.csv",
+      "column": "full_name",
+      "kind": "person_name",
+      "label": "Person's name",
+      "sensitivity": "medium",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "column name",
+      "hits": 0,
+      "checked": 300,
+      "share": 0.0,
+      "masked_examples": [],
+      "notes": [
+        "Flagged by the column's name. Check what it holds."
+      ]
+    },
+    {
+      "table": "customers.csv",
+      "column": "mobile",
+      "kind": "phone_in",
+      "label": "Indian mobile number",
+      "sensitivity": "medium",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "+XX XXXXXXX301",
+        "XXXXXXX219",
+        "XXXXXXX118"
+      ],
+      "notes": []
+    },
+    {
+      "table": "customers.csv",
+      "column": "upi_id",
+      "kind": "upi",
+      "label": "UPI ID",
+      "sensitivity": "medium",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "e***@oksbi",
+        "d***@paytm",
+        "s***@oksbi"
+      ],
+      "notes": [
+        "Handle must be a known UPI app or bank."
+      ]
+    },
+    {
+      "table": "support_tickets.jsonl",
+      "column": "customer.name",
+      "kind": "person_name",
+      "label": "Person's name",
+      "sensitivity": "medium",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "column name",
+      "hits": 0,
+      "checked": 300,
+      "share": 0.0,
+      "masked_examples": [],
+      "notes": [
+        "Flagged by the column's name. Check what it holds."
+      ]
+    },
+    {
+      "table": "support_tickets.jsonl",
+      "column": "message",
+      "kind": "email",
+      "label": "Email address",
+      "sensitivity": "medium",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "free text",
+      "hits": 60,
+      "checked": 300,
+      "share": 0.2,
+      "masked_examples": [
+        "o***@example.com",
+        "w***@example.com",
+        "n***@example.com"
+      ],
+      "notes": [
+        "Found inside text, not as a column of its own. Mask it or move it out of free text."
+      ]
+    },
+    {
+      "table": "support_tickets.jsonl",
+      "column": "message",
+      "kind": "phone_in",
+      "label": "Indian mobile number",
+      "sensitivity": "medium",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "free text",
+      "hits": 55,
+      "checked": 300,
+      "share": 0.183,
+      "masked_examples": [
+        "XXXXXXX187",
+        "XXXXXXX647",
+        "XXXXXXX507"
+      ],
+      "notes": [
+        "Found inside text, not as a column of its own. Mask it or move it out of free text."
+      ]
+    },
+    {
+      "table": "vendors.xlsx:vendors",
+      "column": "contact_email",
+      "kind": "email",
+      "label": "Email address",
+      "sensitivity": "medium",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "values",
+      "hits": 60,
+      "checked": 60,
+      "share": 1.0,
+      "masked_examples": [
+        "a***@vendor.example"
+      ],
+      "notes": []
+    },
+    {
+      "table": "vendors.xlsx:vendors",
+      "column": "gstin",
+      "kind": "gstin",
+      "label": "GSTIN",
+      "sensitivity": "medium",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 60,
+      "checked": 60,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXXXXXXXXZG",
+        "XXXXXXXXXXXXXZ5",
+        "XXXXXXXXXXXXXZ3"
+      ],
+      "notes": [
+        "Check digit must pass; a sole proprietor's GSTIN contains their PAN."
+      ]
+    },
+    {
+      "table": "vendors.xlsx:vendors",
+      "column": "vendor_name",
+      "kind": "person_name",
+      "label": "Person's name",
+      "sensitivity": "medium",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "column name",
+      "hits": 0,
+      "checked": 60,
+      "share": 0.0,
+      "masked_examples": [],
+      "notes": [
+        "Flagged by the column's name. Check what it holds."
+      ]
+    },
+    {
+      "table": "core_banking.db:payments",
+      "column": "ifsc",
+      "kind": "ifsc",
+      "label": "IFSC (bank branch)",
+      "sensitivity": "low",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXX8196",
+        "XXXXXXX0672",
+        "XXXXXXX7522"
+      ],
+      "notes": [
+        "Not personal alone, but links an account number to a bank."
+      ]
+    }
+  ],
+  "retention": [
+    {
+      "table": "core_banking.db:payments",
+      "date_column": "paid_on",
+      "keep_days": 2920,
+      "cutoff": "2018-12-24",
+      "rows_checked": 300,
+      "past_due": 7,
+      "unreadable_dates": 0,
+      "why": "Keep payment records 8 years (books of account), then erase.",
+      "error": ""
+    },
+    {
+      "table": "customers.csv",
+      "date_column": "last_active",
+      "keep_days": 1095,
+      "cutoff": "2023-12-23",
+      "rows_checked": 300,
+      "past_due": 142,
+      "unreadable_dates": 0,
+      "why": "Erase after 3 years of inactivity (company policy, modelled on the DPDP Rules for large platforms).",
+      "error": ""
+    }
+  ],
+  "errors": [],
+  "privacy": "Offline scan. Nothing was sent anywhere. Values in this report are masked."
+}

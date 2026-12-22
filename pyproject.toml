@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "privacyhawk"
+version = "0.1.0"
+description = "Find personal data in your databases, warehouses, NoSQL stores, cloud buckets and files, law by law (India DPDP, GDPR, US, UK, Singapore). Offline, read-only."
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "Apache-2.0"}
+authors = [{name = "Chetan"}]
+keywords = ["dpdp", "gdpr", "privacy", "pii", "data-discovery", "aadhaar", "compliance"]
+classifiers = ["Programming Language :: Python :: 3", "License :: OSI Approved :: Apache Software License", "Operating System :: OS Independent", "Topic :: Security"]
+dependencies = []
+
+[project.optional-dependencies]
+excel = ["openpyxl>=3.1"]
+parquet = ["pyarrow>=14"]
+postgres = ["psycopg[binary]>=3.1"]
+redshift = ["psycopg[binary]>=3.1"]
+mysql = ["pymysql>=1.1"]
+sqlserver = ["pymssql>=2.3"]
+fabric = ["pyodbc>=5"]
+oracle = ["oracledb>=2"]
+snowflake = ["snowflake-connector-python>=3"]
+databricks = ["databricks-sql-connector>=3"]
+bigquery = ["google-cloud-bigquery>=3"]
+mongodb = ["pymongo>=4"]
+dynamodb = ["boto3>=1.28"]
+cassandra = ["cassandra-driver>=3.29"]
+redis = ["redis>=5"]
+cosmos = ["azure-cosmos>=4.5", "azure-identity>=1.15"]
+firestore = ["google-cloud-firestore>=2"]
+s3 = ["boto3>=1.28"]
+azure = ["azure-storage-blob>=12", "azure-identity>=1.15"]
+gcs = ["google-cloud-storage>=2"]
+delta = ["deltalake>=0.18", "pyarrow>=14"]
+spark = ["pyspark>=3.4"]
+all = ["azure-cosmos>=4.5", "azure-identity>=1.15", "azure-storage-blob>=12", "boto3>=1.28", "cassandra-driver>=3.29", "databricks-sql-connector>=3", "deltalake>=0.18", "google-cloud-bigquery>=3", "google-cloud-firestore>=2", "google-cloud-storage>=2", "openpyxl>=3.1", "oracledb>=2", "psycopg[binary]>=3.1", "pyarrow>=14", "pymongo>=4", "pymssql>=2.3", "pymysql>=1.1", "redis>=5", "snowflake-connector-python>=3"]
+test = ["pytest>=8", "openpyxl>=3.1"]
+
+[project.urls]
+Homepage = "https://github.com/chetan864/privacyhawk"
+
+[project.scripts]
+privacyhawk = "privacyhawk.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+privacyhawk = ["packdata/*.json"]
