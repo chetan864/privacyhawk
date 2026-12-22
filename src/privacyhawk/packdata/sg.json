@@ -6,7 +6,9 @@
     "nric",
     "email",
     "card",
-    "phone_intl"
+    "phone_intl",
+    "icd10",
+    "health_text"
   ],
   "hints": [
     "person_name",
@@ -19,7 +21,9 @@
     "health",
     "belief",
     "biometric",
-    "passport"
+    "passport",
+    "medical_record",
+    "diagnosis_code"
   ],
   "retention_note": "Retention limitation: stop keeping data once its purpose is no longer served.",
   "sensitive_note": "Collecting full NRIC numbers is restricted under PDPC's NRIC advisory."

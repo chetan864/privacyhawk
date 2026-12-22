@@ -106,7 +106,19 @@ BUILTIN_CHECKS: dict[str, Callable[[str], bool]] = {
     "nric": checks.nric_ok,
     "ssn": _ssn,
     "upi_handle": lambda s: s.rsplit("@", 1)[1].lower() in _UPI_PSPS,
+    "npi": lambda s: checks.npi_ok(_digits(s)),
 }
+
+# Health words for free text: conditions, treatments and states that are health data on their own. Kept to
+# terms that rarely mean anything else, so a product catalogue or a news headline seldom trips them.
+HEALTH_TERMS = (
+    "diabetes", "diabetic", "hypertension", "asthma", "cancer", "carcinoma", "tumou?r", "chemotherapy",
+    "radiotherapy", "hiv", "hepatitis", "tuberculosis", "dialysis", "epilepsy", "epileptic", "schizophrenia",
+    "bipolar disorder", "depressive disorder", "anxiety disorder", "dementia", "alzheimer'?s", "parkinson'?s",
+    "autism", "pregnant", "pregnancy", "miscarriage", "ivf", "insulin", "hba1c", "thyroid", "pcos", "covid-19 positive",
+    "heart attack", "cardiac arrest", "stroke patient", "surgery", "biopsy", "diagnosed with",
+    "mental health", "psychiatric", "disability",
+)
 
 
 # ---------- built-in detectors ----------
@@ -158,6 +170,19 @@ BUILTIN_DETECTORS: list[RegexDetector] = [
     _d("nhs", "UK NHS number", HIGH, r"(?<![\d-])\d{3}[ -]\d{3}[ -]\d{4}(?![\d-])", "nhs", keep_last=3, priority=90,
        chance_pass=True, note="written 3-3-4 and mod-11 check must pass; bare 10-digit numbers are left to "
        "phone rules or your own column rule"),
+    # health (India ABHA, US NPI, ICD-10 codes, health words in text)
+    _d("abha", "ABHA number (India health ID)", HIGH, r"(?<![\d-])\d{2}-\d{4}-\d{4}-\d{4}(?![\d-])", keep_last=4,
+       priority=55, note="written 2-4-4-4 as on the ABHA card; bare 14-digit numbers are left to the column name"),
+    _d("abha_address", "ABHA address (India health ID)", HIGH,
+       r"(?<![\w.@-])[A-Za-z0-9._]{3,40}@(?:abdm|sbx)(?![\w.@-])", masker="at", keep_last=0, priority=15),
+    _d("npi", "US NPI (health provider number)", MEDIUM, r"(?<![\d-])[12]\d{9}(?![\d-])", "npi", keep_last=3,
+       priority=105, chance_pass=True, note="Luhn check over 80840 plus the number must pass; it identifies a "
+       "provider, so it is personal data when the provider is a person"),
+    _d("icd10", "ICD-10 diagnosis code", HIGH, B + r"[A-TV-Z]\d[0-9AB]\.[0-9A-TV-Z]{1,4}" + E, keep_last=0,
+       priority=160, note="dotted codes such as E11.9; bare codes like E119 are left to the column name"),
+    _d("health_text", "Health condition in text", HIGH,
+       r"(?i)(?<![A-Za-z])(?:" + "|".join(HEALTH_TERMS) + r")(?![A-Za-z])", keep_last=0, priority=190,
+       note="a health word list (no AI); check the row, since a word can appear for other reasons"),
     # Singapore
     _d("nric", "Singapore NRIC/FIN", HIGH, B + r"[STFG]\d{7}[A-Z]" + E, "nric", keep_last=1, priority=100),
 ]
@@ -176,7 +201,14 @@ BUILTIN_HINTS: list[NameHint] = [
     NameHint("ip_address", "IP address or device id", LOW, ("ip", "ip_address", "device_id", "imei", "mac_address")),
     NameHint("location", "Precise location", MEDIUM, ("latitude", "longitude", "lat", "lng", "lon", "geo", "gps")),
     NameHint("health", "Health data", HIGH,
-             ("diagnosis", "disease", "medical", "health", "blood_group", "prescription", "allergy")),
+             ("diagnosis", "disease", "medical", "health", "blood_group", "blood_type", "prescription", "allergy",
+              "medication", "medicine", "symptoms", "lab_result", "lab_results", "hiv_status",
+              "pregnancy", "disability", "vaccination", "condition_name", "clinical_notes")),
+    NameHint("medical_record", "Medical record or patient ID", HIGH,
+             ("mrn", "medical_record_number", "medical_record_no", "patient_id", "patient_no", "patient_number",
+              "uhid", "abha", "abha_number", "abha_id", "health_id")),
+    NameHint("diagnosis_code", "Diagnosis code", HIGH,
+             ("icd", "icd10", "icd_10", "icd_code", "diagnosis_code", "dx_code", "dx")),
     NameHint("belief", "Religion or caste", HIGH, ("religion", "caste", "community", "tribe")),
     NameHint("biometric", "Biometric data", HIGH, ("fingerprint", "face_template", "iris", "biometric", "selfie")),
     NameHint("passport", "Passport number", HIGH, ("passport", "passport_no", "passport_number")),

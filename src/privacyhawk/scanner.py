@@ -14,7 +14,8 @@ from .model import HIGH, SENS_ORDER, Finding, RetentionResult, ScanResult, Table
 from .packs import detector_ids, laws_for, scope_label
 
 # A hint is not needed when a value detector already proves the column (a passport column found by value).
-_HINT_COVERED_BY = {"passport": ("passport_in",)}
+_HINT_COVERED_BY = {"passport": ("passport_in",), "medical_record": ("abha", "abha_address"),
+                    "diagnosis_code": ("icd10",), "address": ("abha_address",)}
 
 _DATE_FORMATS = ["%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%Y/%m/%d", "%d.%m.%Y", "%d %b %Y", "%d-%b-%Y", "%Y%m%d"]
 

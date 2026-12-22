@@ -32,6 +32,10 @@ GDPR Article 83(5), per the
   Global or Both, with buttons to filter.
 - **Checks, not just patterns.** Aadhaar must pass its Verhoeff check, cards Luhn, IBAN mod-97, and GSTIN, NHS
   and NRIC their check digits. A column of account numbers where 1 in 10 pass by chance is not called Aadhaar.
+- **Health data.** Helps find health data: India's ABHA number and ABHA address, US NPI (Luhn checked), dotted
+  ICD-10 diagnosis codes, health words in free-text notes (a word list, no AI), and columns named like a
+  medical record, patient ID or diagnosis. Values are masked in every report; Enterprise maps them to HIPAA,
+  GDPR special categories and DPDP. It helps you find the data; it doesn't make you HIPAA compliant.
 - **Free text and nested documents.** Finds Aadhaar numbers and phones typed into support notes, and fields deep
   inside JSON documents (`kyc.pan`, `contact.email`).
 - **Children's data.** Birth dates under 18 are flagged (DPDP needs verifiable parental consent).

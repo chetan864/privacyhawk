@@ -8,7 +8,9 @@
     "iban",
     "email",
     "card",
-    "phone_intl"
+    "phone_intl",
+    "icd10",
+    "health_text"
   ],
   "hints": [
     "person_name",
@@ -21,7 +23,9 @@
     "health",
     "belief",
     "biometric",
-    "passport"
+    "passport",
+    "medical_record",
+    "diagnosis_code"
   ],
   "retention_note": "Storage limitation, as in GDPR. No fixed period.",
   "sensitive_note": "NHS numbers point to health data, a special category."

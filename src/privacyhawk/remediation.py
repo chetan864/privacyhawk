@@ -61,6 +61,20 @@ FIXES: dict[str, dict] = {
                  "with consent and for a short period."},
     "health": {"action": "encrypt", "keep_last": 0, "fix": "Encrypt, restrict to named roles, and confirm consent "
                "for this purpose."},
+    "abha": {"action": "tokenize", "keep_last": 4, "fix": "Replace the ABHA number with a token outside the "
+             "health record system; keep the full number only where care or claims need it."},
+    "abha_address": {"action": "mask", "keep_last": 0, "fix": "Mask the ABHA address in screens and exports; it "
+                     "links a person to their health records."},
+    "medical_record": {"action": "tokenize", "keep_last": 3, "fix": "Use a separate token for patient or record IDs "
+                       "in analytics so data can't be joined back to the medical record."},
+    "diagnosis_code": {"action": "encrypt", "keep_last": 0, "fix": "Diagnosis codes are health data: encrypt, "
+                       "restrict to named roles, and group them into broad categories for analytics."},
+    "icd10": {"action": "encrypt", "keep_last": 0, "fix": "Diagnosis codes are health data: encrypt, restrict to "
+              "named roles, and group them into broad categories for analytics."},
+    "health_text": {"action": "restrict", "keep_last": 0, "fix": "Move health details out of free-text notes into a "
+                    "protected field, or mask the notes before they leave the care system."},
+    "npi": {"action": "review", "keep_last": 3, "fix": "Provider numbers are public for businesses but personal for "
+            "individual practitioners; restrict them where they sit next to patient data."},
     "belief": {"action": "consent", "keep_last": 0, "fix": "Remove unless a clear purpose and explicit consent "
                "exist."},
     "biometric": {"action": "encrypt", "keep_last": 0, "fix": "Keep templates, not raw images, encrypted and "

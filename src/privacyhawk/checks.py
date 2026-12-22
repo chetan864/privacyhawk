@@ -114,3 +114,17 @@ def nric_ok(value: str) -> bool:
     v = value.upper()
     return (len(v) == 9 and v[0] in "STFG" and v[1:8].isdigit()
             and v[8] == nric_letter(v[0], v[1:8]))
+
+
+def npi_ok(digits: str) -> bool:
+    """US National Provider Identifier: 10 digits, starting 1 or 2, Luhn check over "80840" + the number
+    (CMS, "Requirements for NPI check digit")."""
+    return len(digits) == 10 and digits[0] in "12" and luhn_ok("80840" + digits) and len(set(digits)) > 1
+
+
+def npi_digit(nine: str) -> str:
+    """Check digit to append to nine digits (used to make test data)."""
+    for d in "0123456789":
+        if luhn_ok("80840" + nine + d):
+            return d
+    raise ValueError(nine)

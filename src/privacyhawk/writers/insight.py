@@ -9,7 +9,7 @@ from ..model import HIGH, MEDIUM, ScanResult
 # Most DPDP Rules obligations apply 18 months after the Rules were published (Gazette, 13 Nov 2025).
 DPDP_RULES_IN_FORCE = dt.date(2027, 5, 13)
 IDS = {"aadhaar", "pan", "card", "passport_in", "passport", "voter_id", "ssn", "nino", "nhs", "nric", "iban",
-       "account_number"}
+       "account_number", "abha", "medical_record"}
 
 
 def _cols(r, pred):

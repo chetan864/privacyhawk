@@ -7,7 +7,10 @@
     "phone_us",
     "email",
     "card",
-    "phone_intl"
+    "phone_intl",
+    "npi",
+    "icd10",
+    "health_text"
   ],
   "hints": [
     "person_name",
@@ -20,7 +23,9 @@
     "health",
     "belief",
     "biometric",
-    "passport"
+    "passport",
+    "medical_record",
+    "diagnosis_code"
   ],
   "retention_note": "CPRA requires you to disclose how long each category is kept and not keep it longer than needed.",
   "sensitive_note": "SSNs, card numbers with codes and precise location are sensitive personal information under CPRA."

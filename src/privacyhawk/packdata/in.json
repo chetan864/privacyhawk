@@ -12,7 +12,11 @@
     "passport_in",
     "ifsc",
     "email",
-    "card"
+    "card",
+    "abha",
+    "abha_address",
+    "icd10",
+    "health_text"
   ],
   "hints": [
     "person_name",
@@ -25,7 +29,9 @@
     "health",
     "belief",
     "biometric",
-    "passport"
+    "passport",
+    "medical_record",
+    "diagnosis_code"
   ],
   "retention_note": "Erase personal data once its purpose is served or consent is withdrawn. The Rules set erasure after 3 years of inactivity for large e-commerce, gaming and social media platforms (with 48 hours' notice), and ask that logs be kept at least 1 year. Full penalties apply from May 13, 2027.",
   "sensitive_note": "Children's data (under 18) needs verifiable parental consent.",
