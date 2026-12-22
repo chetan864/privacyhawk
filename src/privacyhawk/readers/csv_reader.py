@@ -34,4 +34,4 @@ class CsvReader:
                 for row in limited(r, limit):
                     yield tuple(row) + ("",) * (len(header) - len(row))
 
-        return [Table(path.name, "", [h.strip() for h in header], rows)]
+        return [Table(path.name, "", [h.strip() for h in header], rows, meta={"path": str(path)})]

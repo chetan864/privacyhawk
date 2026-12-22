@@ -24,9 +24,30 @@ class Table:
     columns: list[str]
     _rows: Callable[[int | None], Iterator[tuple]]
     error: str = ""      # set when a reader could see the table but not read it
+    # Optional, for big data. A reader or plug-in may set any of these; the scan uses them when present.
+    sampler: Callable[[int, int], Iterator[tuple]] | None = None   # (n, seed) -> a random sample of rows
+    profiler: Callable | None = None   # (detectors, settings) -> TableStats, e.g. counted on a Spark cluster
+    meta: dict = field(default_factory=dict)   # e.g. {"dialect": "snowflake", "query": fn, "relation": "db.t"}
 
     def rows(self, limit: int | None = None) -> Iterator[tuple]:
         return self._rows(limit)
+
+    def sample(self, n: int, seed: int = 7) -> Iterator[tuple]:
+        """A random sample of about n rows: the reader's own sampling where it has one, otherwise a
+        reservoir sample over the first 50 x n rows (so a huge table is never read in full here)."""
+        if self.sampler is not None:
+            return self.sampler(n, seed)
+        import random
+        rnd = random.Random(seed)
+        keep: list[tuple] = []
+        for i, row in enumerate(self.rows(max(n, 1) * 50)):
+            if i < n:
+                keep.append(row)
+            else:
+                j = rnd.randint(0, i)
+                if j < n:
+                    keep[j] = row
+        return iter(keep)
 
     @property
     def full_name(self) -> str:

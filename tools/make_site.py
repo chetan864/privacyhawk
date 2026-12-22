@@ -196,7 +196,7 @@ def build(out: Path):
     shutil.copy(sample / "report.html", out / "sample-report.html")
     shutil.copy(sample / "summary.html", out / "sample-summary.html")
     toc = [("Walkthrough", "docs/walkthrough.html"), ("Runbooks", "docs/runbooks/index.html"),
-           ("Troubleshooting", "docs/troubleshooting.html"), ("Fix guide", "docs/fixes.html"), ("Plans", "docs/plans.html"),
+           ("Troubleshooting", "docs/troubleshooting.html"), ("Fix guide", "docs/fixes.html"), ("Plans", "docs/plans.html"), ("Big data", "docs/big-data.html"),
            ("Legal drafts", "docs/legal/README.html")]
     for src in sorted(DOCS.rglob("*.md")):
         rel = "docs/" + str(src.relative_to(DOCS)).replace(".md", ".html")

@@ -42,7 +42,7 @@ class DeltaReader:
                     yield tuple("" if rec.get(c) is None else rec.get(c) for c in cols)
 
         label = safe_target(path) if "://" in path else Path(path).name
-        return [Table(label, "", cols, rows)]
+        return [Table(label, "", cols, rows, meta={"path": path, "delta_version": dt.version()})]
 
 
 class SparkReader:
@@ -79,5 +79,14 @@ class SparkReader:
                     for r in frame.toLocalIterator():
                         yield tuple("" if v is None else v for v in r)
 
-                tables.append(Table("spark", name, cols, rows))
+                def sampler(n, seed, name=name):
+                    frame = spark.table(name)
+                    total = frame.count()   # Delta and Parquet answer this from metadata
+                    if total > n:
+                        frame = frame.sample(withReplacement=False, fraction=min(1.0, 2.0 * n / total), seed=seed)
+                    for r in frame.limit(int(n)).toLocalIterator():
+                        yield tuple("" if v is None else v for v in r)
+
+                tables.append(Table("spark", name, cols, rows, sampler=sampler,
+                                    meta={"dialect": "spark", "relation": name, "spark_table": name}))
         return tables

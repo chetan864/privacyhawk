@@ -57,6 +57,10 @@ def _cmd_scan(a) -> int:
         s.global_packs = tuple(x.strip() for x in a.global_packs.split(",") if x.strip())
     if a.sample:
         s.sample_rows = a.sample
+    if getattr(a, "sampling", None):
+        s.sampling = a.sampling
+    if getattr(a, "workers", None):
+        s.workers = max(1, a.workers)
     if a.no_examples:
         s.examples = False
     s.packs(reg)
@@ -68,6 +72,8 @@ def _cmd_scan(a) -> int:
         except Exception as e:
             msg = str(e).replace(t, safe_target(t))
             errors.append(f"{safe_target(t)}: {type(e).__name__}: {msg}")
+    for p in reg.run_hooks("before_scan", tables, s, a, reg):   # e.g. big-data plug-ins add profilers
+        print(f"  note: a plug-in could not prepare the scan: {p}", file=sys.stderr)
     r = scanner.scan(tables, s, reg, as_of)
     r.errors[:0] = errors
     remediation.attach(r, s)
@@ -204,6 +210,8 @@ def main(argv=None) -> int:
     sc.add_argument("--config", "-c", help="privacyhawk.toml")
     sc.add_argument("--out", "-o", default="privacyhawk-report")
     sc.add_argument("--sample", type=int, help="rows to read per table (default 1000)")
+    sc.add_argument("--sampling", choices=["first", "random"], help="take the first rows or a random sample")
+    sc.add_argument("--workers", type=int, help="tables to scan at the same time (default 1)")
     sc.add_argument("--as-of", help="date for keep-until and age checks, YYYY-MM-DD (default today)")
     sc.add_argument("--no-examples", action="store_true", help="leave even masked examples out of reports")
     sc.add_argument("--keep-reports-days", type=int, metavar="N",

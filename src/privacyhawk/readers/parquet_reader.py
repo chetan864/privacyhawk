@@ -29,4 +29,4 @@ class ParquetReader:
                     n += 1
                     yield tuple("" if rec.get(c) is None else rec.get(c) for c in cols)
 
-        return [Table(path.name, "", cols, rows)]
+        return [Table(path.name, "", cols, rows, meta={"path": str(path)})]

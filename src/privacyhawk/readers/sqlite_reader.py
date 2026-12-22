@@ -34,6 +34,12 @@ class SqliteReader:
                     yield tuple("" if v is None else v for v in row)
                 c2.close()
 
-            tables.append(Table(path.name, t, cols, rows))
+            def sampler(n, seed, t=t):
+                c2 = sqlite3.connect(uri, uri=True)
+                for row in c2.execute(f"SELECT * FROM {_q(t)} ORDER BY random() LIMIT {int(n)}"):
+                    yield tuple("" if v is None else v for v in row)
+                c2.close()
+
+            tables.append(Table(path.name, t, cols, rows, sampler=sampler))
         con.close()
         return tables

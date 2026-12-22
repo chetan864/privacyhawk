@@ -36,6 +36,7 @@ class MySqlReader(SqlReader):
     quote = ("`", "`")
     system_schemas = SqlReader.system_schemas | {"sys"}
 
+    random_fn = "RAND()"
     def connect(self, url: Url, target: str):
         pymysql = _need("pymysql", "mysql")
         return pymysql.connect(host=url.host or "localhost", port=url.port or 3306, user=url.user,
@@ -59,6 +60,7 @@ class SqlServerReader(SqlReader):
     limit_style = "top"
     system_schemas = SqlReader.system_schemas | {"guest", "db_owner", "db_accessadmin"}
 
+    random_fn = "NEWID()"
     def connect(self, url: Url, target: str):
         if url.scheme in ("synapse", "fabric") or url.params.get("odbc"):
             pyodbc = _need("pyodbc", "fabric")
@@ -97,6 +99,7 @@ class OracleReader(SqlReader):
         "GSMUSER", "PDBADMIN", "MDDATA", "DIP", "XS$NULL", "ANONYMOUS", "SYSBACKUP", "SYSDG", "SYSKM", "SYSRAC",
         "OML$PROXY", "OMLMON", "ADMIN_NOTUSED", "OPS$ORACLE", "SYS$UMF", "VECSYS", "GSMROOTUSER", "DGPDB_INT")}
 
+    random_fn = "DBMS_RANDOM.VALUE"
     def connect(self, url: Url, target: str):
         oracledb = _need("oracledb", "oracle")
         password = url.password if url.password is not None else os.environ.get("ORACLE_PASSWORD")
@@ -120,6 +123,9 @@ class SnowflakeReader(SqlReader):
     name = "snowflake"
     schemes = ("snowflake",)
     system_schemas = {"information_schema"}
+
+    def sample_select(self, schema, table, n):
+        return f"SELECT * FROM {self.relation(schema, table)} SAMPLE ({int(n)} ROWS)"
 
     def connect(self, url: Url, target: str):
         sf = _need("snowflake.connector", "snowflake")
@@ -163,6 +169,7 @@ class DatabricksReader(SqlReader):
     tables_sql = ("SELECT table_schema, table_name FROM information_schema.tables "
                   "WHERE table_schema <> 'information_schema' ORDER BY 1, 2")
 
+    random_fn = "RAND()"
     def connect(self, url: Url, target: str):
         dbsql = _need("databricks.sql", "databricks")
         if not url.path:

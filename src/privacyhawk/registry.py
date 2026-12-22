@@ -75,6 +75,8 @@ class Registry:
 
     def add_hook(self, event: str, fn: Callable, origin: str = "built in"):
         """Run fn at an event of `privacyhawk scan`:
+          "before_scan" fn(tables, settings, args, registry), after readers open the targets: may set a
+                        table's sampler, profiler or meta (big-data plug-ins do).
           "after_scan"  fn(tables, result, settings, args, registry), before reports are written: add to
                         result.extra / result.sections / result.cards.
           "after_write" fn(result, out_dir, files, settings, args, registry), once reports are on disk."""

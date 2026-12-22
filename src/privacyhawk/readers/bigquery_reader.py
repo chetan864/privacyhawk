@@ -53,5 +53,12 @@ class BigQueryReader:
                     for r in client.list_rows(ref, max_results=limit):
                         yield dict(r.items())
 
-                tables.append(docs_to_table(label, name, docs))
+                tbl = docs_to_table(label, name, docs)
+
+                def query(sql):   # a billed query: used only when you turn on [scale] pushdown
+                    return [tuple(r.values()) for r in client.query(sql).result()]
+
+                tbl.meta = {"dialect": "bigquery", "query": query, "relation": f"`{url.host}.{name}`",
+                            "quote": ("`", "`")}
+                tables.append(tbl)
         return tables

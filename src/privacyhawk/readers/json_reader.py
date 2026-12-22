@@ -58,4 +58,4 @@ class JsonReader:
             for rec in limited(records(), limit):
                 yield tuple(rec.get(c, "") for c in cols)
 
-        return [Table(path.name, "", cols, rows)]
+        return [Table(path.name, "", cols, rows, meta={"path": str(path)})]

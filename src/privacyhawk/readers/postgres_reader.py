@@ -43,5 +43,20 @@ class PostgresReader:
                         for row in cur:
                             yield tuple("" if v is None else v for v in row)
 
-            tables.append(Table(label, f"{schema}.{table}", cols, rows))
+            def sampler(n, seed, schema=schema, table=table):
+                with psycopg.connect(dsn) as c2:
+                    c2.execute("SET TRANSACTION READ ONLY")
+                    q = sql.SQL("SELECT * FROM {}.{} ORDER BY random() LIMIT {}").format(
+                        sql.Identifier(schema), sql.Identifier(table), sql.Literal(int(n)))
+                    for row in c2.execute(q):
+                        yield tuple("" if v is None else v for v in row)
+
+            def query(text):   # read-only; used by pushdown plug-ins for counts
+                with psycopg.connect(dsn) as c2:
+                    c2.execute("SET TRANSACTION READ ONLY")
+                    return [tuple(r) for r in c2.execute(text).fetchall()]
+
+            rel = '"' + schema.replace('"', '""') + '"."' + table.replace('"', '""') + '"'
+            tables.append(Table(label, f"{schema}.{table}", cols, rows, sampler=sampler,
+                                meta={"dialect": "postgres", "query": query, "relation": rel, "quote": ('"', '"')}))
         return tables

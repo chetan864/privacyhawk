@@ -39,6 +39,9 @@ class Settings:
     threshold: float = 0.3
     date_format: str = ""
     examples: bool = True
+    sampling: str = "first"     # first | random: which rows the sample takes
+    seed: int = 7               # for random sampling, so a re-run picks the same rows
+    workers: int = 1            # tables scanned at the same time
     columns: list[ColumnRule] = field(default_factory=list)
     skip: list[SkipRule] = field(default_factory=list)
     retention: list[RetentionRule] = field(default_factory=list)
@@ -88,6 +91,11 @@ def load(path: str | Path | None, registry) -> Settings:
     s.threshold = float(raw.get("threshold", s.threshold))
     s.date_format = str(raw.get("date_format", ""))
     s.examples = bool(raw.get("examples", True))
+    s.sampling = str(raw.get("sampling", s.sampling)).lower()
+    if s.sampling not in ("first", "random"):
+        raise ValueError('sampling must be "first" or "random"')
+    s.seed = int(raw.get("seed", s.seed))
+    s.workers = max(1, int(raw.get("workers", s.workers)))
     for c in raw.get("columns", []):
         kind = str(c["treat_as"])
         if kind not in registry.detectors and kind not in registry.hints:
@@ -102,7 +110,7 @@ def load(path: str | Path | None, registry) -> Settings:
         s.retention.append(RetentionRule(str(r.get("table", "*")), str(r["date_column"]), days,
                                          str(r.get("key_column", "")), str(r.get("why", ""))))
     known = {"region", "global_packs", "sample_rows", "threshold", "date_format", "examples", "columns", "skip",
-             "retention", "pack_dirs"}
+             "retention", "pack_dirs", "sampling", "seed", "workers"}
     s.plugin_config = {k: v for k, v in raw.items() if k not in known and isinstance(v, dict)}
     s.config_dir = str(Path(path).parent)
     s.packs(registry)  # validates the switch

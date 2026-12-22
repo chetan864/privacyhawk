@@ -10,6 +10,7 @@ class SqlReader:
     schemes: tuple[str, ...] = ()
     quote = ('"', '"')
     limit_style = "limit"   # limit | top | fetch
+    random_fn = "RANDOM()"  # how this SQL orders rows at random, for --sampling random
     system_schemas = {"information_schema", "pg_catalog", "sys", "mysql", "performance_schema"}
     tables_sql = ("SELECT table_schema, table_name FROM information_schema.tables "
                   "WHERE table_type IN ('BASE TABLE', 'VIEW') ORDER BY 1, 2")
@@ -48,6 +49,34 @@ class SqlReader:
             return f"SELECT * FROM {name} FETCH FIRST {n} ROWS ONLY"
         return f"SELECT * FROM {name} LIMIT {n}"
 
+    def sample_select(self, schema, table, n: int) -> str:
+        name = f"{self.q(schema)}.{self.q(table)}" if schema else self.q(table)
+        n = int(n)
+        if self.limit_style == "top":
+            return f"SELECT TOP {n} * FROM {name} ORDER BY {self.random_fn}"
+        if self.limit_style == "fetch":
+            return f"SELECT * FROM {name} ORDER BY {self.random_fn} FETCH FIRST {n} ROWS ONLY"
+        return f"SELECT * FROM {name} ORDER BY {self.random_fn} LIMIT {n}"
+
+    def relation(self, schema, table) -> str:
+        return f"{self.q(schema)}.{self.q(table)}" if schema else self.q(table)
+
+    def _run(self, url, target, sql):
+        c = self.connect(url, target)
+        try:
+            self.make_read_only(c)
+            cur = c.cursor()
+            cur.execute(sql)
+            while True:
+                batch = cur.fetchmany(1000)
+                if not batch:
+                    break
+                for row in batch:
+                    yield tuple("" if v is None else v for v in row)
+            cur.close()
+        finally:
+            c.close()
+
     # --- shared ---
     def open(self, target: str, open_any=None) -> list[Table]:
         url = Url(target)
@@ -80,20 +109,16 @@ class SqlReader:
                 continue
 
             def rows(limit, schema=schema, table=table):
-                c = self.connect(url, target)
-                try:
-                    self.make_read_only(c)
-                    cur = c.cursor()
-                    cur.execute(self.select(schema, table, limit))
-                    while True:
-                        batch = cur.fetchmany(1000)
-                        if not batch:
-                            break
-                        for row in batch:
-                            yield tuple("" if v is None else v for v in row)
-                    cur.close()
-                finally:
-                    c.close()
+                return self._run(url, target, self.select(schema, table, limit))
 
-            tables.append(Table(label, f"{schema}.{table}" if schema else str(table), cols, rows))
+            def sampler(n, seed, schema=schema, table=table):
+                return self._run(url, target, self.sample_select(schema, table, n))
+
+            def query(sql):   # read-only connection; used by pushdown plug-ins for counts
+                return list(self._run(url, target, sql))
+
+            tables.append(Table(label, f"{schema}.{table}" if schema else str(table), cols, rows,
+                                sampler=sampler, meta={"dialect": self.name, "query": query,
+                                                       "relation": self.relation(schema, table),
+                                                       "quote": self.quote}))
         return tables

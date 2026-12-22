@@ -8,7 +8,8 @@ import datetime as dt
 
 from . import __version__
 from .config import Settings, col_match, rules_for
-from .detectors import find_all, hints_for, mask
+from .detectors import hints_for, mask
+from .profile import profile_rows
 from .model import HIGH, SENS_ORDER, Finding, RetentionResult, ScanResult, Table
 from .packs import detector_ids, laws_for, scope_label
 
@@ -47,36 +48,16 @@ def _age(born: dt.date, on: dt.date) -> int:
 def scan_table(table: Table, settings: Settings, as_of: dt.date, registry) -> list[Finding]:
     packs = settings.packs(registry)
     dets = [registry.detectors[d] for d in detector_ids(packs)]
-    chance = [d for d in dets if d.chance_pass]
     hint_objs = [registry.hints[h] for h in dict.fromkeys(h for p in packs for h in p.hints)]
     child_ages = [p.children_age for p in packs if p.children_age]
     n = len(table.columns)
-    hits = [dict() for _ in range(n)]       # detector id -> cells with a hit
-    shapes = [dict() for _ in range(n)]     # chance-pass detector id -> cells shaped like it, valid or not
-    examples = [dict() for _ in range(n)]   # detector id -> masked examples
-    nonempty = [0] * n
-    sample: list[list] = [[] for _ in range(n)]
-    for row in table.rows(settings.sample_rows):
-        for i in range(n):
-            v = row[i] if i < len(row) else ""
-            if v is None or v == "":
-                continue
-            nonempty[i] += 1
-            if len(sample[i]) < 400:
-                sample[i].append(v)
-            text = str(v)[:20000]
-            cell = text.strip()
-            for d in chance:
-                pat = getattr(d, "pattern", None)
-                if d.fullmatch(cell) or (pat is not None and pat.search(cell) is not None and len(cell) <= 40):
-                    shapes[i][d.id] = shapes[i].get(d.id, 0) + 1
-            for did, found in find_all(text, dets).items():
-                hits[i][did] = hits[i].get(did, 0) + 1
-                ex = examples[i].setdefault(did, [])
-                for raw in found:
-                    m = registry.detectors[did].mask(raw)
-                    if len(ex) < 3 and m not in ex:
-                        ex.append(m)
+    if table.profiler is not None:
+        st = table.profiler(dets, settings)
+    else:
+        rows = (table.sample(settings.sample_rows, settings.seed) if settings.sampling == "random"
+                else table.rows(settings.sample_rows))
+        st = profile_rows(rows, n, dets)
+    hits, shapes, examples, nonempty, sample = st.hits, st.shapes, st.examples, st.nonempty, st.sample
 
     out: list[Finding] = []
     tname = table.full_name
@@ -103,6 +84,9 @@ def scan_table(table: Table, settings: Settings, as_of: dt.date, registry) -> li
                         evidence, h, nonempty[i], examples[i].get(did, []) if settings.examples else [])
             if evidence == "free text":
                 f.notes.append("Found inside text, not as a column of its own. Mask it or move it out of free text.")
+            if st.exact:
+                f.notes.append(f"Counted over all {st.rows:,} rows, not a sample.")
+            f.notes.extend(st.notes)
             note = getattr(det, "note", "")
             if note:
                 f.notes.append(note[0].upper() + note[1:] + ".")
@@ -169,28 +153,47 @@ def check_retention(table: Table, rule, settings: Settings, as_of: dt.date, key_
     return res
 
 
+def _scan_one(table: Table, settings: Settings, registry, as_of: dt.date):
+    """Everything about one table: (findings, table row, keep-until results, errors). Never raises."""
+    errors: list[str] = []
+    if table.error:
+        return None, None, [], [f"{table.full_name}: {table.error}"]
+    try:
+        fs = scan_table(table, settings, as_of, registry)
+    except Exception as e:  # one bad table shouldn't stop the map
+        return None, None, [], [f"{table.full_name}: {type(e).__name__}: {e}"]
+    entry = {"table": table.full_name, "columns": len(table.columns),
+             "personal_columns": len({f.column for f in fs})}
+    ret = []
+    for rule in rules_for(settings.retention, table):
+        key_personal = any(f.column.lower() == (rule.key_column or "").lower() for f in fs)
+        try:
+            counter = table.meta.get("retention_counter")
+            ret.append(counter(rule, settings, as_of, key_personal) if counter
+                       else check_retention(table, rule, settings, as_of, key_personal))
+        except Exception as e:
+            errors.append(f"{table.full_name} keep-until check: {type(e).__name__}: {e}")
+    return fs, entry, ret, errors
+
+
 def scan(tables: list[Table], settings: Settings, registry, as_of: dt.date | None = None) -> ScanResult:
     as_of = as_of or dt.date.today()
     packs = settings.packs(registry)
     result = ScanResult(as_of.isoformat(), settings.region, packs, settings.sample_rows, settings.threshold,
                         __version__)
-    for table in tables:
-        if table.error:
-            result.errors.append(f"{table.full_name}: {table.error}")
-            continue
-        try:
-            fs = scan_table(table, settings, as_of, registry)
-        except Exception as e:  # one bad table shouldn't stop the map
-            result.errors.append(f"{table.full_name}: {type(e).__name__}: {e}")
+    if settings.workers > 1 and len(tables) > 1:
+        # Tables are read in parallel by a bounded pool; results keep the order the tables were given in.
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(settings.workers, len(tables))) as pool:
+            outcomes = list(pool.map(lambda t: _scan_one(t, settings, registry, as_of), tables))
+    else:
+        outcomes = [_scan_one(t, settings, registry, as_of) for t in tables]
+    for fs, entry, ret, errs in outcomes:
+        result.errors.extend(errs)
+        if fs is None:
             continue
         result.findings.extend(fs)
-        result.tables.append({"table": table.full_name, "columns": len(table.columns),
-                              "personal_columns": len({f.column for f in fs})})
-        for rule in rules_for(settings.retention, table):
-            key_personal = any(f.column.lower() == (rule.key_column or "").lower() for f in fs)
-            try:
-                result.retention.append(check_retention(table, rule, settings, as_of, key_personal))
-            except Exception as e:
-                result.errors.append(f"{table.full_name} keep-until check: {type(e).__name__}: {e}")
+        result.tables.append(entry)
+        result.retention.extend(ret)
     result.findings.sort(key=lambda f: (SENS_ORDER[f.sensitivity], f.table, f.column, f.kind))
     return result

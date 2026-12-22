@@ -35,6 +35,6 @@ class ExcelReader:
                     yield row[:n] + ("",) * (n - len(row))
                 wb2.close()
 
-            tables.append(Table(path.name, ws.title, cols, rows))
+            tables.append(Table(path.name, ws.title, cols, rows, meta={"path": str(path)}))
         wb.close()
         return tables
