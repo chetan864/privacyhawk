@@ -25,4 +25,4 @@ only if you switch them on.
 | Price (US dollars, exclusive of tax) | $0 | $399 a month, or $3,990 a year | From $15,000 a year; 60-day pilot $2,500 |
 
 Tax is added at checkout by our reseller. There's no free trial: the Free plan is the way to try PrivacyHawk.
-Online checkout opens soon; until then, email to buy or to start a pilot.
+Buy online at https://chetan864.github.io/privacyhawk/#plans through Paddle's checkout; your licence key arrives by email. Prefer an invoice? Email chetan.vs9202@gmail.com.
