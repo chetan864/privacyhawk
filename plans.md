@@ -1,0 +1,28 @@
+# Free, Pro and Enterprise
+
+Each plan is its own plug-in package on the same core, switched on by an offline licence key. Nothing phones
+home. In every plan PrivacyHawk suggests and never enforces: fixes, alerts, purges and scheduled scans happen
+only if you switch them on.
+
+| | Free | Pro | Enterprise |
+|---|---|---|---|
+| All 26 readers: databases, warehouses, NoSQL, cloud storage, files | ✓ | ✓ | ✓ |
+| Local / Global / Both switch (DPDP, GDPR, US, UK, Singapore) | ✓ | ✓ | ✓ |
+| Masked data map, red/amber/green summary, leader one-pager | ✓ | ✓ | ✓ |
+| Suggested fix, reason and review-only script for every finding | ✓ | ✓ | ✓ |
+| Local app with a guided first scan, Right / Not right feedback | ✓ | ✓ | ✓ |
+| Keep-until checks, purge of PrivacyHawk's own reports | ✓ | ✓ | ✓ |
+| Source tracking: salted matching, data-flow map, lineage (dbt, OpenLineage/Airflow, Unity Catalog, Snowflake, BigQuery, database views and foreign keys) | | ✓ | ✓ |
+| Tamper-evident audit log, scan-to-scan diff | | ✓ | ✓ |
+| Triage dashboard with "do this next", ranked queue and trend | | ✓ | ✓ |
+| Slack alerts (off by default), suggested schedules | | ✓ | ✓ |
+| Data request helper, breach impact with draft notices | | ✓ | ✓ |
+| Consent cross-check, data-outside-India flag | | ✓ | ✓ |
+| Regulator mapping: DPDP with RBI, SEBI, IRDAI | | | ✓ |
+| One-click fixes, opt-in: preview, named approver, backup, undo, audit entry | | | ✓ |
+| Evidence pack for auditors, policy packs, teams and owners | | | ✓ |
+
+| Price (US dollars, exclusive of tax) | $0 | $399 a month, or $3,990 a year | From $15,000 a year; 60-day pilot $2,500 |
+
+Tax is added at checkout by our reseller. There's no free trial: the Free plan is the way to try PrivacyHawk.
+Online checkout opens soon; until then, email to buy or to start a pilot.

@@ -22,4 +22,7 @@ only if you switch them on.
 | One-click fixes, opt-in: preview, named approver, backup, undo, audit entry | | | ✓ |
 | Evidence pack for auditors, policy packs, teams and owners | | | ✓ |
 
-Prices are not set yet.
+| Price (US dollars, exclusive of tax) | $0 | $399 a month, or $3,990 a year | From $15,000 a year; 60-day pilot $2,500 |
+
+Tax is added at checkout by our reseller. There's no free trial: the Free plan is the way to try PrivacyHawk.
+Online checkout opens soon; until then, email to buy or to start a pilot.

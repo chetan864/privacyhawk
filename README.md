@@ -63,8 +63,9 @@ Guides: [walkthrough](docs/walkthrough.md) · [runbook for each source](docs/run
 The free core here is Apache-2.0. Pro and Enterprise are separate plug-in packages on the same core, switched on
 by an offline licence key: Pro adds source tracking (where each identifier travels, from value matching and
 lineage records), the audit log, diffs, the triage dashboard, alerts, data-request and breach tools; Enterprise
-adds regulator mapping (RBI, SEBI, IRDAI), opt-in one-click fixes, evidence packs, policy packs and teams. See
-[plans](docs/plans.md).
+adds regulator mapping (RBI, SEBI, IRDAI), opt-in one-click fixes, evidence packs, policy packs and teams.
+Pro is $399 a month or $3,990 a year; Enterprise is from $15,000 a year, with a 60-day pilot at $2,500 (US dollars,
+exclusive of tax). See [plans](docs/plans.md).
 
 ## Scan
 
