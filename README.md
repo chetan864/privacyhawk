@@ -1,6 +1,8 @@
 # PrivacyHawk
 
-**The elephant in your database: personal data nobody has mapped. PrivacyHawk finds it before the regulator does.**
+**Know where your personal data lives, and what to fix first.**
+
+You get a masked map of every personal-data field across your systems, what each one means under DPDP or GDPR, a suggested fix for each, and a one-page summary your board can read. Your data never leaves your machine.
 
 - **India:** DPDP fines go up to ₹250 crore, and most firms don't know where their personal data lives.
 - **Global:** GDPR fines go up to €20 million or 4% of worldwide yearly revenue, whichever is higher, and most
