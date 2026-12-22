@@ -258,16 +258,23 @@ class CosmosReader(_Base):
 
 
 class FirestoreReader(_Base):
+    """Top-level collections become tables (?collections=users,orders to pick some). Subcollections are not
+    walked in 0.1. Uses FIRESTORE_EMULATOR_HOST when set, so it runs against the local emulator too."""
     name = "firestore"
     schemes = ("firestore",)
 
     def open(self, target, open_any=None):
         fs = _need("google.cloud.firestore", "firestore")
         url = Url(target)
+        if not url.host:
+            raise ValueError("Firestore targets look like firestore://project or firestore://project/database")
         db = fs.Client(project=url.host, database=url.path or "(default)")
+        only = {c.strip() for c in url.param("collections", "").split(",") if c.strip()}
         label = safe_target(target)
         tables = []
         for coll in db.collections():
+            if only and coll.id not in only:
+                continue
             def docs(limit, coll=coll):
                 q = coll.limit(int(limit)) if limit else coll
                 for snap in q.stream():

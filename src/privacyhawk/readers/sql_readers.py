@@ -124,6 +124,8 @@ class SnowflakeReader(SqlReader):
     def connect(self, url: Url, target: str):
         sf = _need("snowflake.connector", "snowflake")
         db, _, schema = url.path.partition("/")
+        if not db:
+            raise ValueError("Snowflake targets need a database: snowflake://user@account/DATABASE?warehouse=WH")
         kw = dict(user=url.user or os.environ.get("SNOWFLAKE_USER"), account=url.host,
                   password=url.password or os.environ.get("SNOWFLAKE_PASSWORD"),
                   database=db or None, schema=schema or None, warehouse=url.param("warehouse"),
@@ -134,6 +136,9 @@ class SnowflakeReader(SqlReader):
             kw["private_key_file"] = os.environ["SNOWFLAKE_PRIVATE_KEY_FILE"]
             kw.pop("password")
         return sf.connect(**{k: v for k, v in kw.items() if v is not None})
+
+    def make_read_only(self, conn):
+        pass  # Snowflake has no read-only session switch; use a role that only has SELECT
 
 
 class RedshiftReader(SqlReader):
@@ -160,9 +165,9 @@ class DatabricksReader(SqlReader):
 
     def connect(self, url: Url, target: str):
         dbsql = _need("databricks.sql", "databricks")
+        if not url.path:
+            raise ValueError("Databricks targets need the warehouse path: databricks://HOST/sql/1.0/warehouses/ID")
         return dbsql.connect(server_hostname=url.host, http_path="/" + url.path,
                              access_token=url.password or os.environ.get("DATABRICKS_TOKEN"),
                              catalog=url.param("catalog"), schema=url.param("schema"))
 
-    def select(self, schema, table, limit):
-        return super().select(schema, table, limit)

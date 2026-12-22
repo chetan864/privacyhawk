@@ -53,20 +53,20 @@ database user. Install only the drivers you need: `pip install "privacyhawk[mysq
 ## Where it reads
 
 "Tested" means run in PrivacyHawk's test suite against a real local copy of the product (a container,
-emulator or the open-source engine). "Not tested yet" means written to the vendor's documented API but never
-run against the real service.
+emulator or the open-source engine) or, where none exists, a stand-in that answers the vendor's documented API.
+No reader has yet been run against a live cloud account.
 
 | Source | Target | Extra | Tested against |
 |---|---|---|---|
 | PostgreSQL, Amazon RDS/Aurora PostgreSQL, Azure Database for PostgreSQL, Cloud SQL, AlloyDB, Supabase, Neon | `postgresql://` | `postgres` | PostgreSQL 16 |
 | MySQL, MariaDB, Amazon RDS/Aurora MySQL, Azure Database for MySQL, Cloud SQL for MySQL | `mysql://` | `mysql` | MySQL 8.4 container (read-only enforced) |
 | SQL Server, Azure SQL Database / Managed Instance, Amazon RDS for SQL Server | `sqlserver://` | `sqlserver` | SQL Server 2022 container |
-| Azure Synapse SQL, Microsoft Fabric warehouse (Entra sign-in via ODBC 18) | `synapse://`, `fabric://` | `fabric` | Not tested yet |
+| Azure Synapse SQL, Microsoft Fabric warehouse (Entra sign-in via ODBC 18) | `synapse://`, `fabric://` | `fabric` | Its T-SQL run on SQL Server 2022; ODBC connection string checked; Entra sign-in not tested |
 | Oracle Database, Amazon RDS for Oracle, Oracle Autonomous Database (`?config_dir=` wallet) | `oracle://` | `oracle` | Oracle 23ai Free container (wallet path not tested) |
-| Snowflake | `snowflake://user@account/db?warehouse=WH` | `snowflake` | Not tested yet |
+| Snowflake | `snowflake://user@account/db?warehouse=WH` | `snowflake` | fakesnow (Snowflake's connector API on DuckDB) |
 | Amazon Redshift | `redshift://` | `redshift` | Reader run against PostgreSQL (same protocol); real Redshift not tested |
-| Databricks SQL warehouse, Unity Catalog | `databricks://host/sql/1.0/warehouses/ID` | `databricks` | Not tested yet |
-| Google BigQuery (free table reads, no query cost) | `bigquery://project/dataset` | `bigquery` | Not tested yet |
+| Databricks SQL warehouse, Unity Catalog | `databricks://host/sql/1.0/warehouses/ID` | `databricks` | Contract test: connection settings and SQL checked against a recording stand-in |
+| Google BigQuery (free table reads, no query cost; views skipped) | `bigquery://project/dataset` | `bigquery` | Real client against a local server with BigQuery's documented responses; checks no query is sent |
 | SQLite | file or `sqlite:///` | - | yes |
 | MongoDB, Atlas, Amazon DocumentDB, Cosmos DB for MongoDB | `mongodb://`, `mongodb+srv://` | `mongodb` | MongoDB 7 container |
 | Amazon DynamoDB | `dynamodb://region/table` | `dynamodb` | moto (AWS mock) |
@@ -75,7 +75,7 @@ run against the real service.
 | OpenSearch, Amazon OpenSearch Service | `opensearch://` | - | OpenSearch 2.17 container |
 | Redis, Valkey, ElastiCache, Azure Cache | `redis://`, `rediss://` | `redis` | Redis 7 |
 | Azure Cosmos DB (NoSQL API) | `cosmos://account.documents.azure.com/db` | `cosmos` | Cosmos DB emulator (vNext) |
-| Google Firestore | `firestore://project` | `firestore` | Not tested yet |
+| Google Firestore | `firestore://project` | `firestore` | Firestore emulator |
 | Amazon S3 | `s3://bucket/prefix` | `s3` | moto (AWS mock) |
 | S3-compatible: Cloudflare R2, Oracle Cloud Object Storage, MinIO, Wasabi, DigitalOcean Spaces, Backblaze B2, IBM COS, Indian clouds with S3-compatible storage | `s3://bucket/prefix?endpoint=https://...` | `s3` | custom-endpoint path tested with moto |
 | Azure Blob Storage, ADLS Gen2 | `az://account/container/prefix`, `abfss://container@account.dfs.core.windows.net/prefix` | `azure` | Azurite emulator |
