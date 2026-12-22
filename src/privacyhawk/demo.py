@@ -80,6 +80,7 @@ def make(out: Path, seed: int = 7, rows: int = 300, as_of: dt.date | None = None
     as_of = as_of or dt.date(2026, 12, 22)
     out.mkdir(parents=True, exist_ok=True)
 
+    people = []
     with open(out / "customers.csv", "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["customer_id", "full_name", "mobile", "email", "aadhaar_no", "pan", "upi_id", "dob", "city",
@@ -90,8 +91,10 @@ def make(out: Path, seed: int = 7, rows: int = 300, as_of: dt.date | None = None
             dob = as_of - dt.timedelta(days=age_days)
             last = as_of - dt.timedelta(days=r.randint(0, 6 * 365))
             ph = mobile(r)
+            em, ad, pn = n.lower().replace(" ", ".") + f"{i}@example.in", aadhaar(r), pan(r)
+            people.append((f"C{10000 + i}", n, ph, em, ad, pn))
             w.writerow([f"C{10000 + i}", n, ("+91 " if i % 3 == 0 else "") + ph,
-                        n.lower().replace(" ", ".") + f"{i}@example.in", aadhaar(r), pan(r),
+                        em, ad, pn,
                         n.split()[0].lower() + f"{i}@{r.choice(PSPS)}", dob.strftime("%d/%m/%Y"), r.choice(CITIES),
                         f"ref{ph}", r.choice(["app", "web", "branch"]), last.isoformat()])
 
@@ -133,8 +136,36 @@ def make(out: Path, seed: int = 7, rows: int = 300, as_of: dt.date | None = None
                       "SG": f"+65 {r.choice('689')}{r.randint(1000000, 9999999)}",
                       "DE": f"+49 30 {r.randint(1000000, 9999999)}"}[country],
                      f"user{i}@example.org"))
+    # KYC copies of some customers in the core system: the same people, another system.
+    con.execute("CREATE TABLE kyc_documents (kyc_id INTEGER, customer_id TEXT, aadhaar TEXT, pan TEXT, verified_on TEXT)")
+    for i, p in enumerate(people[: rows * 2 // 3]):
+        con.execute("INSERT INTO kyc_documents VALUES (?,?,?,?,?)",
+                    (i + 1, p[0], p[4].replace(" ", ""), p[5], (as_of - dt.timedelta(days=r.randint(0, 900))).isoformat()))
     con.commit()
     con.close()
+
+    # A warehouse copy (built by a dbt model) and a marketing export (written by an Airflow job).
+    wh = out / "analytics.db"
+    if wh.exists():
+        wh.unlink()
+    con = sqlite3.connect(wh)
+    con.execute("CREATE TABLE dim_customer (customer_key INTEGER, full_name TEXT, mobile TEXT, email TEXT, pan TEXT, city TEXT)")
+    for i, p in enumerate(people):
+        con.execute("INSERT INTO dim_customer VALUES (?,?,?,?,?,?)", (i + 1, p[1], "+91" + p[2], p[3], p[5], r.choice(CITIES)))
+    con.commit()
+    con.close()
+    (out / "exports").mkdir(exist_ok=True)
+    with open(out / "exports" / "marketing_list.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["email", "mobile", "segment"])
+        for p in people[::2]:
+            w.writerow([p[3], p[2], r.choice(["gold", "silver"])])
+    lin = out / ".lineage"
+    (lin / "dbt").mkdir(parents=True, exist_ok=True)
+    (lin / "dbt" / "manifest.json").write_text(json.dumps(DEMO_DBT, indent=1), encoding="utf-8")
+    (lin / "openlineage").mkdir(parents=True, exist_ok=True)
+    (lin / "openlineage" / "events.jsonl").write_text(
+        "\n".join(json.dumps(e) for e in DEMO_OPENLINEAGE) + "\n", encoding="utf-8")
 
     try:
         import openpyxl
@@ -154,10 +185,35 @@ def make(out: Path, seed: int = 7, rows: int = 300, as_of: dt.date | None = None
     return out
 
 
+DEMO_DBT = {
+    "metadata": {"dbt_version": "1.9.0", "note": "made-up demo project"},
+    "sources": {"source.demo.raw.customers": {"resource_type": "source", "database": "demo", "schema": "raw",
+                                              "name": "customers", "identifier": "customers"}},
+    "nodes": {"model.demo.dim_customer": {"resource_type": "model", "database": "demo", "schema": "marts",
+                                          "name": "dim_customer", "alias": "dim_customer",
+                                          "depends_on": {"nodes": ["source.demo.raw.customers"]}}},
+}
+
+DEMO_OPENLINEAGE = [{
+    "eventType": "COMPLETE", "eventTime": "2026-12-20T02:00:00Z",
+    "job": {"namespace": "airflow", "name": "marketing_export.write_csv"},
+    "inputs": [{"namespace": "sqlite", "name": "marts.dim_customer"}],
+    "outputs": [{"namespace": "file", "name": "exports/marketing_list", "facets": {"columnLineage": {"fields": {
+        "email": {"inputFields": [{"namespace": "sqlite", "name": "marts.dim_customer", "field": "email"}]},
+        "mobile": {"inputFields": [{"namespace": "sqlite", "name": "marts.dim_customer", "field": "mobile"}]},
+    }}}}],
+}]
+
 DEMO_CONFIG = """# PrivacyHawk settings for the made-up demo data.
 region = "both"                 # local (India, DPDP) | global | both
 global_packs = ["eu", "us", "uk", "sg"]
 sample_rows = 1000
+
+# Source tracking: match values across tables, and read the demo's dbt and Airflow (OpenLineage) records
+# (kept in .lineage/, which folder scans skip).
+[tracking]
+match_values = true
+lineage = ["dbt:.lineage/dbt", "openlineage:.lineage/openlineage"]
 
 # customer_ref holds phone numbers glued to "ref", which no pattern can see. Tell PrivacyHawk.
 [[columns]]

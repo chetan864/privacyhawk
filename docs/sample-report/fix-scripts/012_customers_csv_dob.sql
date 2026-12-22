@@ -1,0 +1,4 @@
+-- SUGGESTED FIX for customers.csv . dob  (minimise)
+-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself
+-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).
+-- This source is a file or lake table: use the PySpark script below.

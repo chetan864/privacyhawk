@@ -31,6 +31,10 @@ class Registry:
         self.hints: dict[str, NameHint] = {}
         self.checks: dict[str, Callable[[str], bool]] = {}
         self.packs: dict[str, Pack] = {}
+        self.hooks: dict[str, list] = {}  # event -> [fn(...)]; see add_hook
+        self.scan_options: list[Callable] = []   # fn(argparse parser) adds options to `privacyhawk scan`
+        self.commands: dict[str, tuple] = {}     # name -> (help, setup(parser), run(args, registry) -> int)
+        self.config_sections: dict[str, dict] = {}  # filled from privacyhawk.toml: [section] -> its table
         self.origins: dict[tuple[str, str], str] = {}
         self.warnings: list[str] = []
 
@@ -68,6 +72,30 @@ class Registry:
     def add_check(self, name: str, fn: Callable[[str], bool], origin: str = "built in"):
         self._note("check", name, origin, self.checks)
         self.checks[name] = fn
+
+    def add_hook(self, event: str, fn: Callable, origin: str = "built in"):
+        """Run fn at an event of `privacyhawk scan`:
+          "after_scan"  fn(tables, result, settings, args, registry), before reports are written: add to
+                        result.extra / result.sections / result.cards.
+          "after_write" fn(result, out_dir, files, settings, args, registry), once reports are on disk."""
+        self.hooks.setdefault(event, []).append(fn)
+        self.origins[("hook", f"{event}:{getattr(fn, '__name__', fn)}")] = origin
+
+    def add_scan_option(self, fn: Callable, origin: str = "built in"):
+        self.scan_options.append(fn)
+
+    def add_command(self, name: str, help: str, setup: Callable, run: Callable, origin: str = "built in"):
+        self._note("command", name, origin, self.commands)
+        self.commands[name] = (help, setup, run)
+
+    def run_hooks(self, event: str, *args) -> list[str]:
+        problems = []
+        for fn in self.hooks.get(event, []):
+            try:
+                fn(*args)
+            except Exception as e:  # a broken hook must not lose the scan
+                problems.append(f"{getattr(fn, '__name__', 'hook')}: {type(e).__name__}: {e}")
+        return problems
 
     def add_pack(self, pack: Pack):
         self._note("pack", pack.id, pack.origin, self.packs)

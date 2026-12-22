@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import json
 import sys
 from pathlib import Path
 
-from . import __version__, config, demo, registry as registry_mod, report, scanner
+from . import __version__, config, demo, housekeeping, registry as registry_mod, remediation, report, scanner
 from .model import safe_target, summary
 
 INIT_CONFIG = """# PrivacyHawk settings. Everything here is optional.
@@ -69,13 +70,26 @@ def _cmd_scan(a) -> int:
             errors.append(f"{safe_target(t)}: {type(e).__name__}: {msg}")
     r = scanner.scan(tables, s, reg, as_of)
     r.errors[:0] = errors
-    files = report.write_all(r, Path(a.out), reg)
+    remediation.attach(r, s)
+    for p in reg.run_hooks("after_scan", tables, r, s, a, reg):
+        print(f"  note: a plug-in could not finish: {p}", file=sys.stderr)
+    out = housekeeping.prepare_out_dir(Path(a.out))
+    files = report.write_all(r, out, reg)
+    for p in reg.run_hooks("after_write", r, out, files, s, a, reg):
+        print(f"  note: a plug-in could not finish: {p}", file=sys.stderr)
+    housekeeping.record(out)
+    if getattr(a, "keep_reports_days", None):
+        gone = housekeeping.purge(out.parent, a.keep_reports_days, keep=out)
+        if gone:
+            print(f"  removed {len(gone)} PrivacyHawk report folder(s) older than {a.keep_reports_days} days")
     sm = summary(r)
     print(f"PrivacyHawk {__version__} · switch: {s.region} ({', '.join(p.id.upper() for p in r.packs)})")
     print(f"  {sm['tables_scanned']} tables, {sm['columns_with_personal_data']} columns with personal data, "
           f"{sm['high_sensitivity_columns']} high sensitivity")
     if r.retention:
         print(f"  {sm['rows_past_keep_until']:,} rows past their keep-until date")
+    for n, label in r.cards:
+        print(f"  {n} {label}")
     if sm["columns_with_children"]:
         print(f"  {sm['columns_with_children']} column(s) hold children's data")
     for e in r.errors:
@@ -129,12 +143,47 @@ def _cmd_init(a) -> int:
     return 0
 
 
+def _cmd_purge(a) -> int:
+    gone = housekeeping.purge(Path(a.root), a.older_than, dry_run=a.dry_run)
+    verb = "would remove" if a.dry_run else "removed"
+    for p in gone:
+        print(f"  {verb} {p}")
+    print(f"{verb} {len(gone)} PrivacyHawk report folder(s) older than {a.older_than} days "
+          "(only folders PrivacyHawk made; nothing else is touched)")
+    return 0
+
+
+def _cmd_feedback(a) -> int:
+    from .app import feedback_path
+    p = feedback_path()
+    items = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
+    if a.action == "show":
+        by = {}
+        for x in items:
+            by.setdefault(x["label"] or x["kind"], {"right": 0, "wrong": 0})[x["verdict"]] += 1
+        for k, v in sorted(by.items(), key=lambda kv: -kv[1]["wrong"]):
+            print(f"  {k:36} right {v['right']:>4}   not right {v['wrong']:>4}")
+        print(f"{len(items)} mark(s), kept in {p}. Nothing has been sent.")
+        return 0
+    Path(a.out).write_text(json.dumps({"tool": "privacyhawk", "version": __version__, "feedback": items,
+                                       "note": "Masked examples and your notes only. Send it only if you choose to."},
+                                      indent=2), encoding="utf-8")
+    print(f"wrote {a.out} with {len(items)} mark(s). It holds masked examples and your notes only; "
+          "read it before you share it. PrivacyHawk sends nothing itself.")
+    return 0
+
+
 def _cmd_demo(a) -> int:
     d = demo.make(Path(a.data))
     print(f"made-up sample data in {d}")
     ns = argparse.Namespace(targets=[str(d)], config=str(d / "privacyhawk.toml"), region=a.region,
                             global_packs=None, sample=None, no_examples=False, as_of="2026-12-22",
-                            out=a.out, fail_on=None, packs_dir=None)
+                            out=a.out, fail_on=None, packs_dir=None, keep_reports_days=None)
+    for opt in registry_mod.build().scan_options:  # plug-in options keep their defaults in the demo
+        sub = argparse.ArgumentParser(add_help=False)
+        opt(sub)
+        for k, v in vars(sub.parse_args([])).items():
+            setattr(ns, k, v)
     return _cmd_scan(ns)
 
 
@@ -157,6 +206,8 @@ def main(argv=None) -> int:
     sc.add_argument("--sample", type=int, help="rows to read per table (default 1000)")
     sc.add_argument("--as-of", help="date for keep-until and age checks, YYYY-MM-DD (default today)")
     sc.add_argument("--no-examples", action="store_true", help="leave even masked examples out of reports")
+    sc.add_argument("--keep-reports-days", type=int, metavar="N",
+                    help="after this scan, delete PrivacyHawk report folders beside it older than N days")
     sc.add_argument("--fail-on", choices=["high", "medium", "low"], help="exit 2 if anything this sensitive is found")
     sc.set_defaults(fn=_cmd_scan)
 
@@ -173,6 +224,36 @@ def main(argv=None) -> int:
     dm.add_argument("--out", default="privacyhawk-demo-report")
     dm.add_argument("--region", choices=["local", "global", "both"])
     dm.set_defaults(fn=_cmd_demo)
+
+    ap_ = sub.add_parser("app", help="open the PrivacyHawk app in your browser (runs on this computer only)")
+    ap_.add_argument("--reports", default="privacyhawk-reports", help="folder for the app's reports")
+    ap_.add_argument("--port", type=int, default=0)
+    ap_.add_argument("--no-browser", action="store_true")
+    ap_.set_defaults(fn=lambda a: __import__("privacyhawk.app", fromlist=["main"]).main(a))
+
+    fb = sub.add_parser("feedback", help="see or export your Right / Not right marks (kept on this computer)")
+    fb.add_argument("action", choices=["show", "export"])
+    fb.add_argument("--out", default="privacyhawk-feedback.json")
+    fb.set_defaults(fn=_cmd_feedback)
+
+    pu = sub.add_parser("purge", help="delete PrivacyHawk's own report folders older than N days")
+    pu.add_argument("root", nargs="?", default=".", help="folder that holds report folders (default: here)")
+    pu.add_argument("--older-than", type=int, required=True, metavar="DAYS")
+    pu.add_argument("--dry-run", action="store_true", help="list what would go, delete nothing")
+    pu.set_defaults(fn=_cmd_purge)
+
+    # Plug-ins (Pro, Enterprise, your own) add scan options and commands. Build the registry quietly once.
+    try:
+        reg = registry_mod.build()
+    except Exception:  # a broken pack must not stop --help
+        reg = None
+    if reg is not None:
+        for opt in reg.scan_options:
+            opt(sc)
+        for name, (help_, setup, run) in reg.commands.items():
+            p = sub.add_parser(name, help=help_)
+            setup(p)
+            p.set_defaults(fn=lambda args, run=run: run(args, _registry(args)))
 
     a = ap.parse_args(argv)
     return a.fn(a)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "privacyhawk"
-version = "0.1.0"
+version = "0.2.0"
 description = "Find personal data in your databases, warehouses, NoSQL stores, cloud buckets and files, law by law (India DPDP, GDPR, US, UK, Singapore). Offline, read-only."
 readme = "README.md"
 requires-python = ">=3.11"

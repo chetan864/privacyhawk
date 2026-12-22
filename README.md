@@ -10,6 +10,15 @@ PrivacyHawk scans your databases, warehouses, NoSQL stores, cloud buckets and fi
 personal data lives, law by law. It runs on your own machine, reads only, and never sends anything anywhere.
 It helps your compliance work; it is not legal advice and does not by itself make you compliant.
 
+**Suggests, never enforces; you stay in control.** Every finding comes with a suggested fix, its reason and a
+script to review. PrivacyHawk changes nothing in your systems unless you choose to apply a fix. Alerts, purges,
+scheduled scans and one-click fixes are all off until you switch them on.
+
+**Your data stays with you.** PrivacyHawk runs on your machine and stores no customer data anywhere else: no
+telemetry, no licence calls home, no cloud. Reports, the audit log, the matching salt and your feedback stay on
+your machine. Anything that leaves it is something you switched on, going where you chose (your own Slack, a file
+you email), and holds masked or hashed values only.
+
 <sub>Sources: DPDP Act 2023, Schedule (penalty up to ₹250 crore), summarised in
 [India Briefing, May 2026](https://www.india-briefing.com/news/india-dpdp-compliance-timeline-enforcement-2026-27-44740.html/);
 GDPR Article 83(5), per the
@@ -27,15 +36,35 @@ GDPR Article 83(5), per the
   inside JSON documents (`kyc.pan`, `contact.email`).
 - **Children's data.** Birth dates under 18 are flagged (DPDP needs verifiable parental consent).
 - **Keep-until rules.** Lists rows past the date you set. It never deletes anything.
+- **A suggested fix for every finding.** Mask, tokenise, encrypt, minimise, redact or erase, with the DPDP or
+  GDPR reason and a review-only SQL and PySpark script in `fix-scripts/`. Never run by PrivacyHawk.
+- **Plain English on top.** A red/amber/green summary and a risk score with its working shown, then the detail;
+  plus `summary.html`, one page for leaders (print it to PDF).
+- **An app for people who don't use a command line.** `privacyhawk app` opens a guided first scan in your
+  browser, on your computer only.
 - **Private by design.** Offline, no AI model, masked values only (`XXXX XXXX 0124`), and passwords, tokens and
-  query strings never reach a report.
+  query strings never reach a report. Report folders are readable by their owner only, and
+  `privacyhawk purge --older-than 30` removes old ones when you ask.
 
 ## Try it
 
 ```
 pip install privacyhawk
-privacyhawk demo        # invented sample data, then a scan: open privacyhawk-demo-report/report.html ([sample](docs/sample-report/report.html))
+privacyhawk demo        # invented sample data, then a scan: open privacyhawk-demo-report/report.html
+privacyhawk app         # the same, step by step in your browser
 ```
+
+Guides: [walkthrough](docs/walkthrough.md) · [runbook for each source](docs/runbooks/index.md) ·
+[troubleshooting](docs/troubleshooting.md) · [fix guide](docs/fixes.md) · [plans](docs/plans.md) ·
+[legal drafts](docs/legal/README.md) · [sample report](docs/sample-report/report.html)
+
+## Free, Pro and Enterprise
+
+The free core here is Apache-2.0. Pro and Enterprise are separate plug-in packages on the same core, switched on
+by an offline licence key: Pro adds source tracking (where each identifier travels, from value matching and
+lineage records), the audit log, diffs, the triage dashboard, alerts, data-request and breach tools; Enterprise
+adds regulator mapping (RBI, SEBI, IRDAI), opt-in one-click fixes, evidence packs, policy packs and teams. See
+[plans](docs/plans.md).
 
 ## Scan
 
@@ -46,7 +75,8 @@ privacyhawk scan "s3://my-bucket/exports/?region=ap-south-1" -c privacyhawk.toml
 privacyhawk plugins     # every reader, writer and pack plugged in
 ```
 
-Output in `privacyhawk-report/`: `report.html`, `data-map.csv`, `report.json`, `past-keep-until.csv`.
+Output in `privacyhawk-report/`: `report.html`, `summary.html`, `data-map.csv`, `report.json`,
+`past-keep-until.csv` and `fix-scripts/`.
 Credentials come from the URL or the usual environment variables and SDK sign-in chains; use a read-only
 database user. Install only the drivers you need: `pip install "privacyhawk[mysql,s3]"`, or `[all]`.
 
@@ -103,6 +133,8 @@ through its managed Postgres, MySQL, SQL Server or MongoDB service or its S3-com
 
 Every block meets the others only through `privacyhawk.model` (Table, Finding, ScanResult and the Reader,
 Detector and Writer interfaces). The scanner never imports a concrete reader, writer or pack; the tests check that.
+Plug-ins can also add scan options, commands, report sections and summary cards, and run at two hooks
+(`after_scan`, `after_write`): that is how Pro and Enterprise plug in without changing the core.
 
 **Add a reader or writer from your own package**, with no change to PrivacyHawk:
 
@@ -157,7 +189,7 @@ key_column = "customer_id"
 why = "Erase after 3 years of inactivity"
 ```
 
-## Limits in 0.1
+## Limits in 0.2
 
 - Recognises columns from the first `sample_rows` rows of each table (not a random sample).
 - Names, addresses and birth dates are found by column name, not by value.

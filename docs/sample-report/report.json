@@ -1,6 +1,6 @@
 {
   "tool": "privacyhawk",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "as_of": "2026-12-22",
   "switch": {
     "region": "both",
@@ -40,13 +40,13 @@
   "sample_rows": 1000,
   "threshold": 0.3,
   "summary": {
-    "tables_scanned": 5,
-    "columns_with_personal_data": 26,
-    "high_sensitivity_columns": 12,
+    "tables_scanned": 8,
+    "columns_with_personal_data": 34,
+    "high_sensitivity_columns": 15,
     "findings_by_scope": {
+      "Local": 16,
       "Global": 6,
-      "Both": 11,
-      "Local": 11
+      "Both": 14
     },
     "rows_past_keep_until": 149,
     "columns_with_children": 1,
@@ -54,9 +54,19 @@
   },
   "tables": [
     {
+      "table": "analytics.db:dim_customer",
+      "columns": 6,
+      "personal_columns": 4
+    },
+    {
       "table": "core_banking.db:intl_customers",
       "columns": 10,
       "personal_columns": 8
+    },
+    {
+      "table": "core_banking.db:kyc_documents",
+      "columns": 5,
+      "personal_columns": 2
     },
     {
       "table": "core_banking.db:payments",
@@ -77,9 +87,48 @@
       "table": "vendors.xlsx:vendors",
       "columns": 6,
       "personal_columns": 4
+    },
+    {
+      "table": "exports/marketing_list.csv",
+      "columns": 3,
+      "personal_columns": 2
     }
   ],
   "findings": [
+    {
+      "table": "analytics.db:dim_customer",
+      "column": "pan",
+      "kind": "pan",
+      "label": "PAN",
+      "sensitivity": "high",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXXX6S",
+        "XXXXXXXX4O",
+        "XXXXXXXX8S"
+      ],
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask PAN to the last 4 characters wherever the full number isn't needed; restrict who can read the full value.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#pan",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for analytics.db:dim_customer . pan  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE dim_customer_backup AS SELECT * FROM dim_customer;\n-- 2. Mask in place (or create a masked view and restrict the base table instead)\nUPDATE dim_customer SET pan = 'XXXXXXXX' || SUBSTR(pan, -4) WHERE pan IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('dim_customer')  # or spark.read.format(...).load(path)\ndf = df.withColumn('pan', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`pan`, 4)\")))\ndf.write.mode('overwrite').saveAsTable('dim_customer_fixed')\n",
+        "script": "fix-scripts/001_analytics_db_dim_customer_pan.sql"
+      }
+    },
     {
       "table": "core_banking.db:intl_customers",
       "column": "iban",
@@ -102,7 +151,20 @@
       ],
       "notes": [
         "Mod-97 check must pass."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "encrypt",
+        "summary": "Encrypt the account number at rest and mask it to the last 4 in screens and exports.",
+        "reasons": [
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#iban",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:intl_customers . iban  (encrypt)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE intl_customers_backup AS SELECT * FROM intl_customers;\n-- 2. Replace with a salted token (set the salt from your secrets store, never inline).\n--    For encryption use your platform's column encryption or KMS instead.\nUPDATE intl_customers SET iban = 'TOKEN-' || hex(randomblob(8)) WHERE iban IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('intl_customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('iban', F.sha2(F.concat(F.lit(salt), F.col(\"`iban`\").cast(\"string\")), 256))\ndf.write.mode('overwrite').saveAsTable('intl_customers_fixed')\n",
+        "script": "fix-scripts/002_core_banking_db_intl_customers_iban.sql"
+      }
     },
     {
       "table": "core_banking.db:intl_customers",
@@ -125,7 +187,20 @@
       ],
       "notes": [
         "Written 3-3-4 and mod-11 check must pass; bare 10-digit numbers are left to phone rules or your own column rule."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "encrypt",
+        "summary": "Encrypt NHS numbers and restrict access to care teams.",
+        "reasons": [
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#nhs",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:intl_customers . nhs_number  (encrypt)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE intl_customers_backup AS SELECT * FROM intl_customers;\n-- 2. Replace with a salted token (set the salt from your secrets store, never inline).\n--    For encryption use your platform's column encryption or KMS instead.\nUPDATE intl_customers SET nhs_number = 'TOKEN-' || hex(randomblob(8)) WHERE nhs_number IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('intl_customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('nhs_number', F.sha2(F.concat(F.lit(salt), F.col(\"`nhs_number`\").cast(\"string\")), 256))\ndf.write.mode('overwrite').saveAsTable('intl_customers_fixed')\n",
+        "script": "fix-scripts/003_core_banking_db_intl_customers_nhs_number.sql"
+      }
     },
     {
       "table": "core_banking.db:intl_customers",
@@ -146,7 +221,20 @@
         "XXXXXXX3C",
         "XXXXXXX5D"
       ],
-      "notes": []
+      "notes": [],
+      "suggested_fix": {
+        "action": "tokenize",
+        "summary": "Replace the National Insurance number with a token.",
+        "reasons": [
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#nino",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:intl_customers . ni_number  (tokenize)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE intl_customers_backup AS SELECT * FROM intl_customers;\n-- 2. Replace with a salted token (set the salt from your secrets store, never inline).\n--    For encryption use your platform's column encryption or KMS instead.\nUPDATE intl_customers SET ni_number = 'TOKEN-' || hex(randomblob(8)) WHERE ni_number IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('intl_customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('ni_number', F.sha2(F.concat(F.lit(salt), F.col(\"`ni_number`\").cast(\"string\")), 256))\ndf.write.mode('overwrite').saveAsTable('intl_customers_fixed')\n",
+        "script": "fix-scripts/004_core_banking_db_intl_customers_ni_number.sql"
+      }
     },
     {
       "table": "core_banking.db:intl_customers",
@@ -167,7 +255,20 @@
         "XXXXXXXXJ",
         "XXXXXXXXI"
       ],
-      "notes": []
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the NRIC/FIN to the last 3 digits and letter, as Singapore's PDPC advises; don't use it as a customer key.",
+        "reasons": [
+          "Most privacy laws require reasonable security for personal data (for example CCPA 1798.150, UK GDPR Art. 32, Singapore PDPA s.24)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#nric",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:intl_customers . nric  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE intl_customers_backup AS SELECT * FROM intl_customers;\n-- 2. Mask in place (or create a masked view and restrict the base table instead)\nUPDATE intl_customers SET nric = 'XXXXXXXX' || SUBSTR(nric, -4) WHERE nric IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('intl_customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('nric', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`nric`, 4)\")))\ndf.write.mode('overwrite').saveAsTable('intl_customers_fixed')\n",
+        "script": "fix-scripts/005_core_banking_db_intl_customers_nric.sql"
+      }
     },
     {
       "table": "core_banking.db:intl_customers",
@@ -188,7 +289,91 @@
         "XXX-XX-7216",
         "XXX-XX-5750"
       ],
-      "notes": []
+      "notes": [],
+      "suggested_fix": {
+        "action": "tokenize",
+        "summary": "Replace the SSN with a token; keep the last 4 at most.",
+        "reasons": [
+          "Most privacy laws require reasonable security for personal data (for example CCPA 1798.150, UK GDPR Art. 32, Singapore PDPA s.24)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#ssn",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:intl_customers . ssn  (tokenize)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE intl_customers_backup AS SELECT * FROM intl_customers;\n-- 2. Replace with a salted token (set the salt from your secrets store, never inline).\n--    For encryption use your platform's column encryption or KMS instead.\nUPDATE intl_customers SET ssn = 'TOKEN-' || hex(randomblob(8)) WHERE ssn IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('intl_customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('ssn', F.sha2(F.concat(F.lit(salt), F.col(\"`ssn`\").cast(\"string\")), 256))\ndf.write.mode('overwrite').saveAsTable('intl_customers_fixed')\n",
+        "script": "fix-scripts/006_core_banking_db_intl_customers_ssn.sql"
+      }
+    },
+    {
+      "table": "core_banking.db:kyc_documents",
+      "column": "aadhaar",
+      "kind": "aadhaar",
+      "label": "Aadhaar number",
+      "sensitivity": "high",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 200,
+      "checked": 200,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXXX9131",
+        "XXXXXXXX3782",
+        "XXXXXXXX8955"
+      ],
+      "notes": [
+        "Verhoeff check digit must pass."
+      ],
+      "suggested_fix": {
+        "action": "tokenize",
+        "summary": "Replace the Aadhaar number with a token or reference ID; show at most the last 4 digits.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens.",
+          "UIDAI's Aadhaar rules expect numbers to be masked or kept in an Aadhaar Data Vault."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#aadhaar",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:kyc_documents . aadhaar  (tokenize)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE kyc_documents_backup AS SELECT * FROM kyc_documents;\n-- 2. Replace with a salted token (set the salt from your secrets store, never inline).\n--    For encryption use your platform's column encryption or KMS instead.\nUPDATE kyc_documents SET aadhaar = 'TOKEN-' || hex(randomblob(8)) WHERE aadhaar IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('kyc_documents')  # or spark.read.format(...).load(path)\ndf = df.withColumn('aadhaar', F.sha2(F.concat(F.lit(salt), F.col(\"`aadhaar`\").cast(\"string\")), 256))\ndf.write.mode('overwrite').saveAsTable('kyc_documents_fixed')\n",
+        "script": "fix-scripts/007_core_banking_db_kyc_documents_aadhaar.sql"
+      }
+    },
+    {
+      "table": "core_banking.db:kyc_documents",
+      "column": "pan",
+      "kind": "pan",
+      "label": "PAN",
+      "sensitivity": "high",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 200,
+      "checked": 200,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXXX6S",
+        "XXXXXXXX4O",
+        "XXXXXXXX8S"
+      ],
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask PAN to the last 4 characters wherever the full number isn't needed; restrict who can read the full value.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#pan",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:kyc_documents . pan  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE kyc_documents_backup AS SELECT * FROM kyc_documents;\n-- 2. Mask in place (or create a masked view and restrict the base table instead)\nUPDATE kyc_documents SET pan = 'XXXXXXXX' || SUBSTR(pan, -4) WHERE pan IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('kyc_documents')  # or spark.read.format(...).load(path)\ndf = df.withColumn('pan', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`pan`, 4)\")))\ndf.write.mode('overwrite').saveAsTable('kyc_documents_fixed')\n",
+        "script": "fix-scripts/008_core_banking_db_kyc_documents_pan.sql"
+      }
     },
     {
       "table": "core_banking.db:payments",
@@ -211,7 +396,22 @@
       "masked_examples": [],
       "notes": [
         "Flagged by the column's name. Check what it holds."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "encrypt",
+        "summary": "Encrypt the account number at rest and mask it to the last 4 in screens and exports.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens.",
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design.",
+          "Most privacy laws require reasonable security for personal data (for example CCPA 1798.150, UK GDPR Art. 32, Singapore PDPA s.24)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#account_number",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:payments . account_no  (encrypt)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE payments_backup AS SELECT * FROM payments;\n-- 2. Replace with a salted token (set the salt from your secrets store, never inline).\n--    For encryption use your platform's column encryption or KMS instead.\nUPDATE payments SET account_no = 'TOKEN-' || hex(randomblob(8)) WHERE account_no IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('payments')  # or spark.read.format(...).load(path)\ndf = df.withColumn('account_no', F.sha2(F.concat(F.lit(salt), F.col(\"`account_no`\").cast(\"string\")), 256))\ndf.write.mode('overwrite').saveAsTable('payments_fixed')\n",
+        "script": "fix-scripts/009_core_banking_db_payments_account_no.sql"
+      }
     },
     {
       "table": "core_banking.db:payments",
@@ -238,7 +438,23 @@
       ],
       "notes": [
         "Luhn check must pass."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "tokenize",
+        "summary": "Never store full card numbers outside your payment provider: replace with the provider's token and keep the last 4 digits.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens.",
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design.",
+          "Most privacy laws require reasonable security for personal data (for example CCPA 1798.150, UK GDPR Art. 32, Singapore PDPA s.24).",
+          "PCI DSS and RBI's card tokenisation rules also apply."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#card",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:payments . card_number  (tokenize)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE payments_backup AS SELECT * FROM payments;\n-- 2. Replace with a salted token (set the salt from your secrets store, never inline).\n--    For encryption use your platform's column encryption or KMS instead.\nUPDATE payments SET card_number = 'TOKEN-' || hex(randomblob(8)) WHERE card_number IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('payments')  # or spark.read.format(...).load(path)\ndf = df.withColumn('card_number', F.sha2(F.concat(F.lit(salt), F.col(\"`card_number`\").cast(\"string\")), 256))\ndf.write.mode('overwrite').saveAsTable('payments_fixed')\n",
+        "script": "fix-scripts/010_core_banking_db_payments_card_number.sql"
+      }
     },
     {
       "table": "customers.csv",
@@ -261,7 +477,21 @@
       ],
       "notes": [
         "Verhoeff check digit must pass."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "tokenize",
+        "summary": "Replace the Aadhaar number with a token or reference ID; show at most the last 4 digits.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens.",
+          "UIDAI's Aadhaar rules expect numbers to be masked or kept in an Aadhaar Data Vault."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#aadhaar",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for customers.csv . aadhaar_no  (tokenize)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('aadhaar_no', F.sha2(F.concat(F.lit(salt), F.col(\"`aadhaar_no`\").cast(\"string\")), 256))\ndf.write.mode('overwrite').saveAsTable('customers_fixed')\n",
+        "script": "fix-scripts/011_customers_csv_aadhaar_no.sql"
+      }
     },
     {
       "table": "customers.csv",
@@ -285,7 +515,25 @@
       "notes": [
         "Flagged by the column's name. Check what it holds.",
         "21 of 300 sampled birth dates are under 18. Children's data needs verifiable parental consent (IN)."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "minimise",
+        "summary": "Store an age band or year where the full date isn't needed; check for children (see the notes).",
+        "reasons": [
+          "DPDP Act 2023 s.4 and s.6: process only what a lawful, stated purpose needs.",
+          "DPDP Act 2023 s.9 and DPDP Rules 2025 r.10: verifiable parental consent for under-18s.",
+          "GDPR Art. 5(1)(c): data minimisation.",
+          "GDPR Art. 8: a parent's consent for children's online services, under 13 to 16 by country.",
+          "Collect and keep only what a stated purpose needs.",
+          "Children's data needs a parent's consent under most laws (for example COPPA in the US)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#dob",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for customers.csv . dob  (minimise)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('dob', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('customers_fixed')\n",
+        "script": "fix-scripts/012_customers_csv_dob.sql"
+      }
     },
     {
       "table": "customers.csv",
@@ -306,7 +554,20 @@
         "XXXXXXXX4O",
         "XXXXXXXX8S"
       ],
-      "notes": []
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask PAN to the last 4 characters wherever the full number isn't needed; restrict who can read the full value.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#pan",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for customers.csv . pan  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('pan', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`pan`, 4)\")))\ndf.write.mode('overwrite').saveAsTable('customers_fixed')\n",
+        "script": "fix-scripts/013_customers_csv_pan.sql"
+      }
     },
     {
       "table": "support_tickets.jsonl",
@@ -330,7 +591,21 @@
       "notes": [
         "Found inside text, not as a column of its own. Mask it or move it out of free text.",
         "Verhoeff check digit must pass."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "redact",
+        "summary": "Remove or redact it from the free text; replace the Aadhaar number with a token or reference ID; show at most the last 4 digits.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens.",
+          "UIDAI's Aadhaar rules expect numbers to be masked or kept in an Aadhaar Data Vault."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#aadhaar",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for support_tickets.jsonl . message  (redact)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('support_tickets')  # or spark.read.format(...).load(path)\ndf = df.withColumn('message', F.regexp_replace(F.col(\"`message`\"), r\"<pattern>\", \"[removed]\"))\ndf.write.mode('overwrite').saveAsTable('support_tickets_fixed')\n",
+        "script": "fix-scripts/014_support_tickets_jsonl_message.sql"
+      }
     },
     {
       "table": "vendors.xlsx:vendors",
@@ -347,11 +622,136 @@
       "checked": 60,
       "share": 1.0,
       "masked_examples": [
-        "XXXXXXXX1F",
-        "XXXXXXXX6W",
-        "XXXXXXXX9Y"
+        "XXXXXXXX2H",
+        "XXXXXXXX2X",
+        "XXXXXXXX7A"
       ],
-      "notes": []
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask PAN to the last 4 characters wherever the full number isn't needed; restrict who can read the full value.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#pan",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for vendors.xlsx:vendors . owner_pan  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('vendors')  # or spark.read.format(...).load(path)\ndf = df.withColumn('owner_pan', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`owner_pan`, 4)\")))\ndf.write.mode('overwrite').saveAsTable('vendors_fixed')\n",
+        "script": "fix-scripts/015_vendors_xlsx_vendors_owner_pan.sql"
+      }
+    },
+    {
+      "table": "analytics.db:dim_customer",
+      "column": "email",
+      "kind": "email",
+      "label": "Email address",
+      "sensitivity": "medium",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "values",
+      "hits": 300,
+      "checked": 300,
+      "share": 1.0,
+      "masked_examples": [
+        "e***@example.in",
+        "d***@example.in",
+        "s***@example.in"
+      ],
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the email (first letter and domain only) in analytics and exports; keep the full address only where you contact people.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens.",
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design.",
+          "Most privacy laws require reasonable security for personal data (for example CCPA 1798.150, UK GDPR Art. 32, Singapore PDPA s.24)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#email",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for analytics.db:dim_customer . email  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE dim_customer_backup AS SELECT * FROM dim_customer;\n-- 2. Mask in place (or create a masked view and restrict the base table instead)\nUPDATE dim_customer SET email = 'XXXX' WHERE email IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('dim_customer')  # or spark.read.format(...).load(path)\ndf = df.withColumn('email', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('dim_customer_fixed')\n",
+        "script": "fix-scripts/016_analytics_db_dim_customer_email.sql"
+      }
+    },
+    {
+      "table": "analytics.db:dim_customer",
+      "column": "full_name",
+      "kind": "person_name",
+      "label": "Person's name",
+      "sensitivity": "medium",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "column name",
+      "hits": 0,
+      "checked": 300,
+      "share": 0.0,
+      "masked_examples": [],
+      "notes": [
+        "Flagged by the column's name. Check what it holds."
+      ],
+      "suggested_fix": {
+        "action": "minimise",
+        "summary": "Keep names only where you deal with the person; drop or pseudonymise them in analytics.",
+        "reasons": [
+          "DPDP Act 2023 s.4 and s.6: process only what a lawful, stated purpose needs.",
+          "GDPR Art. 5(1)(c): data minimisation.",
+          "Collect and keep only what a stated purpose needs."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#person_name",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for analytics.db:dim_customer . full_name  (minimise)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- Check which jobs and people read this column before removing it:\nSELECT COUNT(*) FROM dim_customer WHERE full_name IS NOT NULL;\n-- If no purpose needs it:\n-- ALTER TABLE dim_customer DROP COLUMN full_name;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('dim_customer')  # or spark.read.format(...).load(path)\ndf = df.withColumn('full_name', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('dim_customer_fixed')\n",
+        "script": "fix-scripts/017_analytics_db_dim_customer_full_name.sql"
+      }
+    },
+    {
+      "table": "analytics.db:dim_customer",
+      "column": "mobile",
+      "kind": "phone_in",
+      "label": "Indian mobile number",
+      "sensitivity": "medium",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 268,
+      "checked": 300,
+      "share": 0.893,
+      "masked_examples": [
+        "+XXXXXXXXX301",
+        "+XXXXXXXXX219",
+        "+XXXXXXXXX118"
+      ],
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the mobile number outside the teams that call customers; drop it from analytics and exports that don't need it.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#phone_in",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for analytics.db:dim_customer . mobile  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE dim_customer_backup AS SELECT * FROM dim_customer;\n-- 2. Mask in place (or create a masked view and restrict the base table instead)\nUPDATE dim_customer SET mobile = 'XXXXXXXX' || SUBSTR(mobile, -3) WHERE mobile IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('dim_customer')  # or spark.read.format(...).load(path)\ndf = df.withColumn('mobile', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`mobile`, 3)\")))\ndf.write.mode('overwrite').saveAsTable('dim_customer_fixed')\n",
+        "script": "fix-scripts/018_analytics_db_dim_customer_mobile.sql"
+      }
     },
     {
       "table": "core_banking.db:intl_customers",
@@ -374,7 +774,22 @@
       "masked_examples": [
         "u***@example.org"
       ],
-      "notes": []
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the email (first letter and domain only) in analytics and exports; keep the full address only where you contact people.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens.",
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design.",
+          "Most privacy laws require reasonable security for personal data (for example CCPA 1798.150, UK GDPR Art. 32, Singapore PDPA s.24)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#email",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:intl_customers . email  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE intl_customers_backup AS SELECT * FROM intl_customers;\n-- 2. Mask in place (or create a masked view and restrict the base table instead)\nUPDATE intl_customers SET email = 'XXXX' WHERE email IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('intl_customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('email', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('intl_customers_fixed')\n",
+        "script": "fix-scripts/019_core_banking_db_intl_customers_email.sql"
+      }
     },
     {
       "table": "core_banking.db:intl_customers",
@@ -397,7 +812,22 @@
       "masked_examples": [],
       "notes": [
         "Flagged by the column's name. Check what it holds."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "minimise",
+        "summary": "Keep names only where you deal with the person; drop or pseudonymise them in analytics.",
+        "reasons": [
+          "DPDP Act 2023 s.4 and s.6: process only what a lawful, stated purpose needs.",
+          "GDPR Art. 5(1)(c): data minimisation.",
+          "Collect and keep only what a stated purpose needs."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#person_name",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:intl_customers . name  (minimise)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- Check which jobs and people read this column before removing it:\nSELECT COUNT(*) FROM intl_customers WHERE name IS NOT NULL;\n-- If no purpose needs it:\n-- ALTER TABLE intl_customers DROP COLUMN name;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('intl_customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('name', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('intl_customers_fixed')\n",
+        "script": "fix-scripts/020_core_banking_db_intl_customers_name.sql"
+      }
     },
     {
       "table": "core_banking.db:intl_customers",
@@ -423,7 +853,21 @@
       ],
       "notes": [
         "Needs a + country code, so it never clashes with Indian numbers."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the phone number outside the teams that need it.",
+        "reasons": [
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design.",
+          "Most privacy laws require reasonable security for personal data (for example CCPA 1798.150, UK GDPR Art. 32, Singapore PDPA s.24)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#phone_intl",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:intl_customers . phone  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE intl_customers_backup AS SELECT * FROM intl_customers;\n-- 2. Mask in place (or create a masked view and restrict the base table instead)\nUPDATE intl_customers SET phone = 'XXXXXXXX' || SUBSTR(phone, -3) WHERE phone IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('intl_customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('phone', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`phone`, 3)\")))\ndf.write.mode('overwrite').saveAsTable('intl_customers_fixed')\n",
+        "script": "fix-scripts/021_core_banking_db_intl_customers_phone.sql"
+      }
     },
     {
       "table": "core_banking.db:payments",
@@ -446,7 +890,20 @@
       ],
       "notes": [
         "Check digit must pass; a sole proprietor's GSTIN contains their PAN."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "restrict",
+        "summary": "Treat as personal when the business is a sole proprietor (the GSTIN contains their PAN); restrict access.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#gstin",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:payments . merchant_gstin  (restrict)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE payments_backup AS SELECT * FROM payments;\n-- 2. Mask in place (or create a masked view and restrict the base table instead)\nUPDATE payments SET merchant_gstin = 'XXXXXXXX' || SUBSTR(merchant_gstin, -4) WHERE merchant_gstin IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('payments')  # or spark.read.format(...).load(path)\ndf = df.withColumn('merchant_gstin', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`merchant_gstin`, 4)\")))\ndf.write.mode('overwrite').saveAsTable('payments_fixed')\n",
+        "script": "fix-scripts/022_core_banking_db_payments_merchant_gstin.sql"
+      }
     },
     {
       "table": "customers.csv",
@@ -465,7 +922,20 @@
       "masked_examples": [],
       "notes": [
         "You marked this column in privacyhawk.toml."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the mobile number outside the teams that call customers; drop it from analytics and exports that don't need it.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#phone_in",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for customers.csv . customer_ref  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('customer_ref', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`customer_ref`, 3)\")))\ndf.write.mode('overwrite').saveAsTable('customers_fixed')\n",
+        "script": "fix-scripts/023_customers_csv_customer_ref.sql"
+      }
     },
     {
       "table": "customers.csv",
@@ -490,7 +960,22 @@
         "d***@example.in",
         "s***@example.in"
       ],
-      "notes": []
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the email (first letter and domain only) in analytics and exports; keep the full address only where you contact people.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens.",
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design.",
+          "Most privacy laws require reasonable security for personal data (for example CCPA 1798.150, UK GDPR Art. 32, Singapore PDPA s.24)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#email",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for customers.csv . email  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('email', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('customers_fixed')\n",
+        "script": "fix-scripts/024_customers_csv_email.sql"
+      }
     },
     {
       "table": "customers.csv",
@@ -513,7 +998,22 @@
       "masked_examples": [],
       "notes": [
         "Flagged by the column's name. Check what it holds."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "minimise",
+        "summary": "Keep names only where you deal with the person; drop or pseudonymise them in analytics.",
+        "reasons": [
+          "DPDP Act 2023 s.4 and s.6: process only what a lawful, stated purpose needs.",
+          "GDPR Art. 5(1)(c): data minimisation.",
+          "Collect and keep only what a stated purpose needs."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#person_name",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for customers.csv . full_name  (minimise)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('full_name', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('customers_fixed')\n",
+        "script": "fix-scripts/025_customers_csv_full_name.sql"
+      }
     },
     {
       "table": "customers.csv",
@@ -534,7 +1034,20 @@
         "XXXXXXX219",
         "XXXXXXX118"
       ],
-      "notes": []
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the mobile number outside the teams that call customers; drop it from analytics and exports that don't need it.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#phone_in",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for customers.csv . mobile  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('mobile', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`mobile`, 3)\")))\ndf.write.mode('overwrite').saveAsTable('customers_fixed')\n",
+        "script": "fix-scripts/026_customers_csv_mobile.sql"
+      }
     },
     {
       "table": "customers.csv",
@@ -557,7 +1070,94 @@
       ],
       "notes": [
         "Handle must be a known UPI app or bank."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the UPI ID; keep it only where payments need it.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#upi",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for customers.csv . upi_id  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('customers')  # or spark.read.format(...).load(path)\ndf = df.withColumn('upi_id', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('customers_fixed')\n",
+        "script": "fix-scripts/027_customers_csv_upi_id.sql"
+      }
+    },
+    {
+      "table": "exports/marketing_list.csv",
+      "column": "email",
+      "kind": "email",
+      "label": "Email address",
+      "sensitivity": "medium",
+      "scope": "Both",
+      "laws": [
+        "IN",
+        "EU",
+        "US",
+        "UK",
+        "SG"
+      ],
+      "evidence": "values",
+      "hits": 150,
+      "checked": 150,
+      "share": 1.0,
+      "masked_examples": [
+        "e***@example.in",
+        "s***@example.in",
+        "n***@example.in"
+      ],
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the email (first letter and domain only) in analytics and exports; keep the full address only where you contact people.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens.",
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design.",
+          "Most privacy laws require reasonable security for personal data (for example CCPA 1798.150, UK GDPR Art. 32, Singapore PDPA s.24)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#email",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for exports/marketing_list.csv . email  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('marketing_list')  # or spark.read.format(...).load(path)\ndf = df.withColumn('email', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('marketing_list_fixed')\n",
+        "script": "fix-scripts/028_exports_marketing_list_csv_email.sql"
+      }
+    },
+    {
+      "table": "exports/marketing_list.csv",
+      "column": "mobile",
+      "kind": "phone_in",
+      "label": "Indian mobile number",
+      "sensitivity": "medium",
+      "scope": "Local",
+      "laws": [
+        "IN"
+      ],
+      "evidence": "values",
+      "hits": 150,
+      "checked": 150,
+      "share": 1.0,
+      "masked_examples": [
+        "XXXXXXX301",
+        "XXXXXXX118",
+        "XXXXXXX792"
+      ],
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the mobile number outside the teams that call customers; drop it from analytics and exports that don't need it.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#phone_in",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for exports/marketing_list.csv . mobile  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('marketing_list')  # or spark.read.format(...).load(path)\ndf = df.withColumn('mobile', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`mobile`, 3)\")))\ndf.write.mode('overwrite').saveAsTable('marketing_list_fixed')\n",
+        "script": "fix-scripts/029_exports_marketing_list_csv_mobile.sql"
+      }
     },
     {
       "table": "support_tickets.jsonl",
@@ -580,7 +1180,22 @@
       "masked_examples": [],
       "notes": [
         "Flagged by the column's name. Check what it holds."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "minimise",
+        "summary": "Keep names only where you deal with the person; drop or pseudonymise them in analytics.",
+        "reasons": [
+          "DPDP Act 2023 s.4 and s.6: process only what a lawful, stated purpose needs.",
+          "GDPR Art. 5(1)(c): data minimisation.",
+          "Collect and keep only what a stated purpose needs."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#person_name",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for support_tickets.jsonl . customer.name  (minimise)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('support_tickets')  # or spark.read.format(...).load(path)\ndf = df.withColumn('customer.name', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('support_tickets_fixed')\n",
+        "script": "fix-scripts/030_support_tickets_jsonl_customer_name.sql"
+      }
     },
     {
       "table": "support_tickets.jsonl",
@@ -607,7 +1222,22 @@
       ],
       "notes": [
         "Found inside text, not as a column of its own. Mask it or move it out of free text."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "redact",
+        "summary": "Remove or redact it from the free text; mask the email (first letter and domain only) in analytics and exports; keep the full address only where you contact people.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens.",
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design.",
+          "Most privacy laws require reasonable security for personal data (for example CCPA 1798.150, UK GDPR Art. 32, Singapore PDPA s.24)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#email",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for support_tickets.jsonl . message  (redact)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('support_tickets')  # or spark.read.format(...).load(path)\ndf = df.withColumn('message', F.regexp_replace(F.col(\"`message`\"), r\"<pattern>\", \"[removed]\"))\ndf.write.mode('overwrite').saveAsTable('support_tickets_fixed')\n",
+        "script": "fix-scripts/031_support_tickets_jsonl_message.sql"
+      }
     },
     {
       "table": "support_tickets.jsonl",
@@ -630,7 +1260,20 @@
       ],
       "notes": [
         "Found inside text, not as a column of its own. Mask it or move it out of free text."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "redact",
+        "summary": "Remove or redact it from the free text; mask the mobile number outside the teams that call customers; drop it from analytics and exports that don't need it.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#phone_in",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for support_tickets.jsonl . message  (redact)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('support_tickets')  # or spark.read.format(...).load(path)\ndf = df.withColumn('message', F.regexp_replace(F.col(\"`message`\"), r\"<pattern>\", \"[removed]\"))\ndf.write.mode('overwrite').saveAsTable('support_tickets_fixed')\n",
+        "script": "fix-scripts/032_support_tickets_jsonl_message.sql"
+      }
     },
     {
       "table": "vendors.xlsx:vendors",
@@ -653,7 +1296,22 @@
       "masked_examples": [
         "a***@vendor.example"
       ],
-      "notes": []
+      "notes": [],
+      "suggested_fix": {
+        "action": "mask",
+        "summary": "Mask the email (first letter and domain only) in analytics and exports; keep the full address only where you contact people.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens.",
+          "GDPR Art. 32: security of processing, including pseudonymisation and encryption; Art. 25: data protection by design.",
+          "Most privacy laws require reasonable security for personal data (for example CCPA 1798.150, UK GDPR Art. 32, Singapore PDPA s.24)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#email",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for vendors.xlsx:vendors . contact_email  (mask)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('vendors')  # or spark.read.format(...).load(path)\ndf = df.withColumn('contact_email', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('vendors_fixed')\n",
+        "script": "fix-scripts/033_vendors_xlsx_vendors_contact_email.sql"
+      }
     },
     {
       "table": "vendors.xlsx:vendors",
@@ -670,13 +1328,26 @@
       "checked": 60,
       "share": 1.0,
       "masked_examples": [
-        "XXXXXXXXXXXXXZG",
-        "XXXXXXXXXXXXXZ5",
-        "XXXXXXXXXXXXXZ3"
+        "XXXXXXXXXXXXXZY",
+        "XXXXXXXXXXXXXZO",
+        "XXXXXXXXXXXXXZV"
       ],
       "notes": [
         "Check digit must pass; a sole proprietor's GSTIN contains their PAN."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "restrict",
+        "summary": "Treat as personal when the business is a sole proprietor (the GSTIN contains their PAN); restrict access.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#gstin",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for vendors.xlsx:vendors . gstin  (restrict)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('vendors')  # or spark.read.format(...).load(path)\ndf = df.withColumn('gstin', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`gstin`, 4)\")))\ndf.write.mode('overwrite').saveAsTable('vendors_fixed')\n",
+        "script": "fix-scripts/034_vendors_xlsx_vendors_gstin.sql"
+      }
     },
     {
       "table": "vendors.xlsx:vendors",
@@ -699,7 +1370,22 @@
       "masked_examples": [],
       "notes": [
         "Flagged by the column's name. Check what it holds."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "minimise",
+        "summary": "Keep names only where you deal with the person; drop or pseudonymise them in analytics.",
+        "reasons": [
+          "DPDP Act 2023 s.4 and s.6: process only what a lawful, stated purpose needs.",
+          "GDPR Art. 5(1)(c): data minimisation.",
+          "Collect and keep only what a stated purpose needs."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#person_name",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "files",
+        "sql": "-- SUGGESTED FIX for vendors.xlsx:vendors . vendor_name  (minimise)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- This source is a file or lake table: use the PySpark script below.\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('vendors')  # or spark.read.format(...).load(path)\ndf = df.withColumn('vendor_name', F.lit(\"XXXX\"))\ndf.write.mode('overwrite').saveAsTable('vendors_fixed')\n",
+        "script": "fix-scripts/035_vendors_xlsx_vendors_vendor_name.sql"
+      }
     },
     {
       "table": "core_banking.db:payments",
@@ -722,7 +1408,20 @@
       ],
       "notes": [
         "Not personal alone, but links an account number to a bank."
-      ]
+      ],
+      "suggested_fix": {
+        "action": "review",
+        "summary": "Not personal alone; check that it isn't stored next to an unmasked account number.",
+        "reasons": [
+          "DPDP Act 2023 s.8(5): reasonable security safeguards; DPDP Rules 2025 r.6 names masking, obfuscation, encryption and virtual tokens."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#ifsc",
+        "opt_in": "Suggested only. Applied only if you choose to run it or opt in to one-click fixes.",
+        "dialect": "sqlite",
+        "sql": "-- SUGGESTED FIX for core_banking.db:payments . ifsc  (review)\n-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n-- 1. Backup\nCREATE TABLE payments_backup AS SELECT * FROM payments;\n-- 2. Mask in place (or create a masked view and restrict the base table instead)\nUPDATE payments SET ifsc = 'XXXXXXXX' || SUBSTR(ifsc, -4) WHERE ifsc IS NOT NULL;\n",
+        "pyspark": "# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n# Writes a fixed copy; swap it in yourself once checked.\nfrom pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.getOrCreate()\nsalt = spark.conf.get('privacy.salt', '')  # from your secrets store\ndf = spark.read.table('payments')  # or spark.read.format(...).load(path)\ndf = df.withColumn('ifsc', F.concat(F.lit(\"XXXXXXXX\"), F.expr(\"right(`ifsc`, 4)\")))\ndf.write.mode('overwrite').saveAsTable('payments_fixed')\n",
+        "script": "fix-scripts/036_core_banking_db_payments_ifsc.sql"
+      }
     }
   ],
   "retention": [
@@ -735,7 +1434,20 @@
       "past_due": 7,
       "unreadable_dates": 0,
       "why": "Keep payment records 8 years (books of account), then erase.",
-      "error": ""
+      "error": "",
+      "suggested_fix": {
+        "action": "erase",
+        "summary": "Erase or anonymise the 7 rows past their keep-until date, after checking no legal hold applies.",
+        "reasons": [
+          "DPDP Act 2023 s.8(7) and DPDP Rules 2025 r.8: erase once the purpose is served.",
+          "GDPR Art. 5(1)(e): storage limitation; Art. 17: right to erasure.",
+          "Don't keep personal data longer than its purpose needs (for example PDPA s.25)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#retention",
+        "opt_in": "Suggested only. PrivacyHawk deletes nothing.",
+        "sql": "-- SUGGESTED FIX, review only. PrivacyHawk never runs this.\nCREATE TABLE payments_erase_backup AS SELECT * FROM payments WHERE paid_on < '2018-12-24';\nDELETE FROM payments WHERE paid_on < '2018-12-24';\n-- Drop the backup once you've checked the result, or the erased rows live on in it.\n",
+        "script": "fix-scripts/037_core_banking_db_payments_paid_on.sql"
+      }
     },
     {
       "table": "customers.csv",
@@ -746,9 +1458,23 @@
       "past_due": 142,
       "unreadable_dates": 0,
       "why": "Erase after 3 years of inactivity (company policy, modelled on the DPDP Rules for large platforms).",
-      "error": ""
+      "error": "",
+      "suggested_fix": {
+        "action": "erase",
+        "summary": "Erase or anonymise the 142 rows past their keep-until date, after checking no legal hold applies.",
+        "reasons": [
+          "DPDP Act 2023 s.8(7) and DPDP Rules 2025 r.8: erase once the purpose is served.",
+          "GDPR Art. 5(1)(e): storage limitation; Art. 17: right to erasure.",
+          "Don't keep personal data longer than its purpose needs (for example PDPA s.25)."
+        ],
+        "docs": "https://chetan864.github.io/privacyhawk/docs/fixes.html#retention",
+        "opt_in": "Suggested only. PrivacyHawk deletes nothing.",
+        "sql": "-- SUGGESTED FIX, review only. PrivacyHawk never runs this.\nCREATE TABLE customers.csv_erase_backup AS SELECT * FROM customers.csv WHERE last_active < '2023-12-23';\nDELETE FROM customers.csv WHERE last_active < '2023-12-23';\n-- Drop the backup once you've checked the result, or the erased rows live on in it.\n",
+        "script": "fix-scripts/038_customers_csv_last_active.sql"
+      }
     }
   ],
   "errors": [],
+  "extra": {},
   "privacy": "Offline scan. Nothing was sent anywhere. Values in this report are masked."
 }

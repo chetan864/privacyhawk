@@ -67,7 +67,8 @@ def scan_table(table: Table, settings: Settings, as_of: dt.date, registry) -> li
             text = str(v)[:20000]
             cell = text.strip()
             for d in chance:
-                if d.fullmatch(cell):
+                pat = getattr(d, "pattern", None)
+                if d.fullmatch(cell) or (pat is not None and pat.search(cell) is not None and len(cell) <= 40):
                     shapes[i][d.id] = shapes[i].get(d.id, 0) + 1
             for did, found in find_all(text, dets).items():
                 hits[i][did] = hits[i].get(did, 0) + 1

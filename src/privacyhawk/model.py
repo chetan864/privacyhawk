@@ -107,6 +107,7 @@ class Finding:
     checked: int = 0
     examples: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    fix: dict = field(default_factory=dict)  # suggested fix: never applied unless the customer opts in
 
     @property
     def share(self) -> float:
@@ -125,6 +126,7 @@ class RetentionResult:
     why: str
     candidates: list[tuple[str, str, int]] = field(default_factory=list)  # key, date, days over
     error: str = ""
+    fix: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -139,6 +141,9 @@ class ScanResult:
     findings: list[Finding] = field(default_factory=list)
     retention: list[RetentionResult] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    extra: dict = field(default_factory=dict)      # plug-ins add their results here (JSON-safe), by name
+    sections: list = field(default_factory=list)   # plug-ins add report sections: (id, title, html)
+    cards: list = field(default_factory=list)      # plug-ins add summary cards: (number, label)
 
 
 def summary(r: ScanResult) -> dict:

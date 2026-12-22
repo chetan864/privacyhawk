@@ -43,6 +43,8 @@ class Settings:
     skip: list[SkipRule] = field(default_factory=list)
     retention: list[RetentionRule] = field(default_factory=list)
     pack_dirs: list[str] = field(default_factory=list)
+    plugin_config: dict = field(default_factory=dict)  # [sections] plug-ins read, e.g. [tracking], [alerts]
+    config_dir: str = "."
 
     def packs(self, registry):
         return active_packs(self.region, self.global_packs, registry.packs)
@@ -99,5 +101,9 @@ def load(path: str | Path | None, registry) -> Settings:
             raise ValueError("keep_days must be more than 0")
         s.retention.append(RetentionRule(str(r.get("table", "*")), str(r["date_column"]), days,
                                          str(r.get("key_column", "")), str(r.get("why", ""))))
+    known = {"region", "global_packs", "sample_rows", "threshold", "date_format", "examples", "columns", "skip",
+             "retention", "pack_dirs"}
+    s.plugin_config = {k: v for k, v in raw.items() if k not in known and isinstance(v, dict)}
+    s.config_dir = str(Path(path).parent)
     s.packs(registry)  # validates the switch
     return s

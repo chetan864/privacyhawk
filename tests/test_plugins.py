@@ -187,7 +187,7 @@ def test_core_never_imports_a_concrete_block():
         assert not _imports(SRC / core) & {"readers", "writers", "sources"}, core
     # Writers depend on the shared model only, never on the scanner; readers never on scanner or writers.
     for p in (SRC / "writers").glob("*.py"):
-        assert _imports(p) <= {"model", "data_writers", "html_writer", ""}, p.name
+        assert _imports(p) <= {"model", "data_writers", "html_writer", "insight", "theme", ""}, p.name
     for p in (SRC / "readers").glob("*.py"):
         assert not _imports(p) & {"scanner", "writers", "report", "config", "registry"}, p.name
     # The model depends on nothing else in PrivacyHawk.
