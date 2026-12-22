@@ -18,7 +18,7 @@ only if you switch them on.
 | Slack alerts (off by default), suggested schedules | | ✓ | ✓ |
 | Data request helper, breach impact with draft notices | | ✓ | ✓ |
 | Consent cross-check, data-outside-India flag | | ✓ | ✓ |
-| Regulator mapping: DPDP with RBI, SEBI, IRDAI | | | ✓ |
+| Regulator mapping, one drop-in pack per country, following Local / Global / Both: India (DPDP, RBI, SEBI, IRDAI), EU (GDPR, DORA), US (CCPA/CPRA, GLBA, HIPAA), UK (UK GDPR, FCA), Singapore (PDPA, MAS), and PCI DSS wherever card numbers appear. Guidance, not legal advice | | | ✓ |
 | One-click fixes, opt-in: preview, named approver, backup, undo, audit entry | | | ✓ |
 | Evidence pack for auditors, policy packs, teams and owners | | | ✓ |
 
