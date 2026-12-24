@@ -25,5 +25,5 @@ only if you switch them on.
 | PrivacyHawk Gate, pilot stage: lend idle office PCs to allowed Spark jobs. Tested on Linux so far | | | ✓ |
 | Price (US dollars, exclusive of tax) | $0 | $399 a month, or $3,990 a year | From $15,000 a year; 60-day pilot $2,500 |
 
-Tax is added at checkout by our reseller. There's no free trial: the Free plan is the way to try PrivacyHawk.
+Tax is added at checkout by our reseller. For a limited time you can try Pro free for 14 days, without a card: email chetan.vs9202@gmail.com by 31 January 2027. One trial per company.
 Buy online at https://chetan864.github.io/privacyhawk/#plans through Paddle's checkout; your licence key arrives by email. Prefer an invoice? Email chetan.vs9202@gmail.com.
