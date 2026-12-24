@@ -22,7 +22,7 @@ only if you switch them on.
 | Regulator mapping, one drop-in pack per country, following Local / Global / Both: India (DPDP, RBI, SEBI, IRDAI), EU (GDPR, DORA), US (CCPA/CPRA, GLBA, HIPAA), UK (UK GDPR, FCA), Singapore (PDPA, MAS), and PCI DSS wherever card numbers appear. Guidance, not legal advice | | | ✓ |
 | One-click fixes, opt-in: preview, named approver, backup, undo, audit entry | | | ✓ |
 | Evidence pack for auditors, policy packs, teams and owners | | | ✓ |
-| PrivacyHawk Gate, pilot stage: lend idle office PCs to allowed Spark jobs. Tested on Linux so far | | | ✓ |
+| PrivacyHawk Gate, pilot stage: lend idle office PCs to allowed Spark jobs. Tested on Windows, Mac and Linux machines | | | ✓ |
 | Price (US dollars, exclusive of tax) | $0 | $399 a month, or $3,990 a year | From $15,000 a year; 60-day pilot $2,500 |
 
 Tax is added at checkout by our reseller. The Free plan costs nothing for as long as you use it. Your first payment for a paid plan is refundable for 30 days.

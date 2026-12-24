@@ -1,5 +1,9 @@
 # PrivacyHawk
 
+[Website](https://chetan864.github.io/privacyhawk/) · [Demo](https://chetan864.github.io/privacyhawk/demo.html) · [Guides](https://chetan864.github.io/privacyhawk/docs/walkthrough.html) · [Runbooks](https://chetan864.github.io/privacyhawk/docs/runbooks/) · [Plans](https://chetan864.github.io/privacyhawk/#plans)
+
+**Features:** [Sample report](https://chetan864.github.io/privacyhawk/sample-report.html) · [PrivacyHawk Gate: idle office PCs for your Spark jobs](https://chetan864.github.io/privacyhawk/gate/) · [the Gate agent](https://chetan864.github.io/privacyhawk/gate/#agent)
+
 **Know where your personal data lives, and what to fix first.**
 
 You get a masked map of every personal-data field across your systems, what each one means under DPDP or GDPR, a suggested fix for each, and a one-page summary your board can read. Your data never leaves your machine.
@@ -81,7 +85,7 @@ moving them would save at your prices.
 
 - Pro includes the savings dashboard and the country check. Nothing is installed on office PCs.
 - Enterprise adds the agent that lends idle PCs and the runner that sends allowed jobs to them. That part is at pilot
-  stage: tested on Linux so far, not yet on Windows or Mac PCs.
+  stage: tested with real Spark jobs on Windows, Mac and Linux machines, not yet in a customer's office.
 - Gate isn't in this package. During early access we send it by email on request: chetan.vs9202@gmail.com.
 
 [See a sample with invented data and try your own numbers](https://chetan864.github.io/privacyhawk/gate/).
