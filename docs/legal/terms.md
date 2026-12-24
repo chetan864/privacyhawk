@@ -15,7 +15,6 @@ agent for office PCs comes with Enterprise and is at pilot stage. Test it on a f
 - **Free**: the PrivacyHawk core, licensed under the Apache License 2.0. Those terms govern the Free core.
 - **Pro** and **Enterprise**: separate packages licensed to your organisation for the period you buy, under these terms
   and your order. The licence is non-exclusive and can't be transferred.
-- **Free week of Pro**: one per organisation. The key stops working when the week ends, and nothing is charged.
 
 ## 3. Licence key
 A key lets your organisation use its plan until the key's end date. You may not share, resell or change keys, or work
