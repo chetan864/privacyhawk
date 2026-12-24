@@ -1,6 +1,6 @@
 # Disclaimer: guidance, not legal advice
 
-**DRAFT – for lawyer review, not legal advice.**
+**In force from 24 December 2026.** We wrote this ourselves. It has not been reviewed by a lawyer yet.
 
 PrivacyHawk's findings, risk scores, suggested fixes and their reasons, regulator mappings (DPDP, GDPR, RBI,
 SEBI, IRDAI and others), deadlines, and draft notices are guidance to support your compliance work. They are

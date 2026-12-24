@@ -69,7 +69,8 @@ def page(title, body, active="", desc=""):
 {body}
 <footer class="wrap" style="padding-bottom:40px">PrivacyHawk runs on your machine and stores no customer data. Suggests, never enforces; you stay in control.
 Guidance to support your compliance work, not legal advice. ·
-<a href="{BASE}docs/legal/README.html">Terms, privacy and DPA (drafts for lawyer review)</a> ·
+<a href="{BASE}docs/legal/README.html">Terms, privacy and DPA</a> ·
+<a href="{BASE}docs/legal/refund.html">Refund policy</a> ·
 <a href="{CONTACT}">Contact</a></footer></body></html>"""
 
 
@@ -186,11 +187,10 @@ def md_page(src: Path, rel: str, toc: list) -> str:
     text = re.sub(r"\]\(([^)#:]+)\.md(#[^)]*)?\)", lambda m: f"]({m.group(1)}.html{m.group(2) or ''})", text)
     text = text.replace("](sample-report/report.html)", f"]({BASE}sample-report.html)")
     body = markdown.markdown(text, extensions=["tables", "fenced_code"])
-    draft = '<div class="draft">DRAFT – for lawyer review, not legal advice.</div>' if "/legal/" in rel else ""
     links = "".join(f'<a href="{BASE}{h}" class="{"on" if h == rel else ""}">{t}</a>' for t, h in toc)
     title = re.search(r"^# (.+)$", text, re.M)
     return page(f"{title.group(1) if title else 'PrivacyHawk'} · PrivacyHawk",
-                f'<main class="wrap side"><aside class="toc">{links}</aside><article class="doc">{draft}{body}</article></main>',
+                f'<main class="wrap side"><aside class="toc">{links}</aside><article class="doc">{body}</article></main>',
                 "guides")
 
 
@@ -203,7 +203,7 @@ def build(out: Path):
     shutil.copy(sample / "summary.html", out / "sample-summary.html")
     toc = [("Walkthrough", "docs/walkthrough.html"), ("Runbooks", "docs/runbooks/index.html"),
            ("Troubleshooting", "docs/troubleshooting.html"), ("Fix guide", "docs/fixes.html"), ("Plans", "docs/plans.html"), ("Big data", "docs/big-data.html"),
-           ("Legal drafts", "docs/legal/README.html")]
+           ("Legal", "docs/legal/README.html")]
     for src in sorted(DOCS.rglob("*.md")):
         rel = "docs/" + str(src.relative_to(DOCS)).replace(".md", ".html")
         dst = out / rel

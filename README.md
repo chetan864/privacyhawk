@@ -62,7 +62,7 @@ privacyhawk app         # the same, step by step in your browser
 
 Guides: [walkthrough](docs/walkthrough.md) · [runbook for each source](docs/runbooks/index.md) ·
 [troubleshooting](docs/troubleshooting.md) · [fix guide](docs/fixes.md) · [plans](docs/plans.md) · [big data](docs/big-data.md) ·
-[legal drafts](docs/legal/README.md) · [sample report](docs/sample-report/report.html)
+[terms and refunds](docs/legal/README.md) · [sample report](docs/sample-report/report.html)
 
 ## Free, Pro and Enterprise
 
