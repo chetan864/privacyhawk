@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "privacyhawk"
-version = "0.3.1"
+version = "0.3.2"
 description = "Find personal data in your databases, warehouses, NoSQL stores, cloud buckets and files, law by law (India DPDP, GDPR, US, UK, Singapore). Offline, read-only."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -42,6 +42,8 @@ test = ["pytest>=8", "openpyxl>=3.1"]
 
 [project.urls]
 Homepage = "https://github.com/chetan864/privacyhawk"
+Website = "https://chetan864.github.io/privacyhawk/"
+"PrivacyHawk Gate" = "https://chetan864.github.io/privacyhawk/gate/"
 
 [project.scripts]
 privacyhawk = "privacyhawk.cli:main"

@@ -73,6 +73,19 @@ adds regulator mapping as drop-in packs that follow the Local / Global / Both sw
 Pro is $399 a month or $3,990 a year; Enterprise is from $15,000 a year, with a 60-day pilot at $2,500 (US dollars,
 exclusive of tax). See [plans](docs/plans.md).
 
+### New: PrivacyHawk Gate (early access)
+
+**Cut your Spark bill without breaking a data rule.** Gate reads your Spark logs and shows which jobs must stay in your
+data center because of a contract or privacy rule, which could run on your own office PCs while they sit idle, and what
+moving them would save at your prices.
+
+- Pro includes the savings dashboard and the country check. Nothing is installed on office PCs.
+- Enterprise adds the agent that lends idle PCs and the runner that sends allowed jobs to them. That part is at pilot
+  stage: tested on Linux so far, not yet on Windows or Mac PCs.
+- Gate isn't in this package. During early access we send it by email on request: chetan.vs9202@gmail.com.
+
+[See a sample with invented data and try your own numbers](https://chetan864.github.io/privacyhawk/gate/).
+
 ## Scan
 
 ```

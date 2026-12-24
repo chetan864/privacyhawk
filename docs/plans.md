@@ -18,10 +18,11 @@ only if you switch them on.
 | Slack alerts (off by default), suggested schedules | | ✓ | ✓ |
 | Data request helper, breach impact with draft notices | | ✓ | ✓ |
 | Consent cross-check, data-outside-India flag | | ✓ | ✓ |
+| [PrivacyHawk Gate](https://chetan864.github.io/privacyhawk/gate/), early access, by email on request: savings dashboard from Spark logs, and a check on which country a job may run in | | ✓ | ✓ |
 | Regulator mapping, one drop-in pack per country, following Local / Global / Both: India (DPDP, RBI, SEBI, IRDAI), EU (GDPR, DORA), US (CCPA/CPRA, GLBA, HIPAA), UK (UK GDPR, FCA), Singapore (PDPA, MAS), and PCI DSS wherever card numbers appear. Guidance, not legal advice | | | ✓ |
 | One-click fixes, opt-in: preview, named approver, backup, undo, audit entry | | | ✓ |
 | Evidence pack for auditors, policy packs, teams and owners | | | ✓ |
-
+| PrivacyHawk Gate, pilot stage: lend idle office PCs to allowed Spark jobs. Tested on Linux so far | | | ✓ |
 | Price (US dollars, exclusive of tax) | $0 | $399 a month, or $3,990 a year | From $15,000 a year; 60-day pilot $2,500 |
 
 Tax is added at checkout by our reseller. There's no free trial: the Free plan is the way to try PrivacyHawk.
