@@ -239,6 +239,9 @@ def main(argv=None) -> int:
     ap_.add_argument("--no-browser", action="store_true")
     ap_.set_defaults(fn=lambda a: __import__("privacyhawk.app", fromlist=["main"]).main(a))
 
+    from .server import setup as api_setup
+    api_setup(sub)
+
     fb = sub.add_parser("feedback", help="see or export your Right / Not right marks (kept on this computer)")
     fb.add_argument("action", choices=["show", "export"])
     fb.add_argument("--out", default="privacyhawk-feedback.json")

@@ -215,6 +215,23 @@ key_column = "customer_id"
 why = "Erase after 3 years of inactivity"
 ```
 
+## Use it from your own systems (API)
+
+```
+privacyhawk api --source crm=./exports/crm
+```
+
+This starts a private API on your own computer and prints its token. From any language:
+
+```
+curl http://127.0.0.1:8707/v1/check-text \
+  -H "Authorization: Bearer YOUR-TOKEN" -H "Content-Type: application/json" \
+  -d '{"text": "Call me on 98765 43210 or asha@example.in", "region": "both"}'
+```
+
+It listens only on your computer unless you choose otherwise, and writes no log of requests. `/openapi.json` describes every call.
+[All the calls, a beginner guide and a runbook](https://chetan864.github.io/api.html#privacyhawk)
+
 ## Limits in 0.2
 
 - Recognises columns from the first `sample_rows` rows of each table (not a random sample).
