@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -48,6 +49,13 @@ def _registry(a, cfg_path=None):
     return reg
 
 
+def _day(text, what) -> dt.date:
+    try:
+        return dt.date.fromisoformat(text)
+    except ValueError:
+        raise ValueError(f"{what} must be a date written like 2026-12-31, not {text!r}") from None
+
+
 def _cmd_scan(a) -> int:
     reg = _registry(a, a.config)
     s = config.load(a.config, reg)
@@ -55,7 +63,9 @@ def _cmd_scan(a) -> int:
         s.region = a.region
     if a.global_packs:
         s.global_packs = tuple(x.strip() for x in a.global_packs.split(",") if x.strip())
-    if a.sample:
+    if a.sample is not None:
+        if a.sample < 1:
+            raise ValueError("--sample must be 1 or more")
         s.sample_rows = a.sample
     if getattr(a, "sampling", None):
         s.sampling = a.sampling
@@ -64,7 +74,9 @@ def _cmd_scan(a) -> int:
     if a.no_examples:
         s.examples = False
     s.packs(reg)
-    as_of = dt.date.fromisoformat(a.as_of) if a.as_of else dt.date.today()
+    as_of = _day(a.as_of, "--as-of") if a.as_of else dt.date.today()
+    if Path(a.out).exists() and not Path(a.out).is_dir():
+        raise ValueError(f"--out must be a folder, and {a.out} is a file")
     tables, errors = [], []
     for t in a.targets:
         try:
@@ -81,8 +93,9 @@ def _cmd_scan(a) -> int:
         print(f"  note: a plug-in could not finish: {p}", file=sys.stderr)
     out = housekeeping.prepare_out_dir(Path(a.out))
     files = report.write_all(r, out, reg)
-    for p in reg.run_hooks("after_write", r, out, files, s, a, reg):
-        print(f"  note: a plug-in could not finish: {p}", file=sys.stderr)
+    unfinished = reg.run_hooks("after_write", r, out, files, s, a, reg)
+    for p in unfinished:                    # the audit log and alerts run here, so this can't end as a success
+        print(f"  ERROR: a step after the scan failed: {p}", file=sys.stderr)
     housekeeping.record(out)
     if getattr(a, "keep_reports_days", None):
         gone = housekeeping.purge(out.parent, a.keep_reports_days, keep=out)
@@ -100,13 +113,15 @@ def _cmd_scan(a) -> int:
         print(f"  {sm['columns_with_children']} column(s) hold children's data")
     for e in r.errors:
         print(f"  could not scan {e}", file=sys.stderr)
+    for n in r.notes:
+        print(f"  left out: {n}")
     if "html" in files:
         print(f"  report: {files['html']}")
     if a.fail_on:
         worst = min((LEVELS[f.sensitivity] for f in r.findings), default=9)
         if worst <= LEVELS[a.fail_on]:
             return 2
-    return 1 if r.errors and not r.findings else 0
+    return 1 if unfinished or r.errors and not r.findings else 0
 
 
 def _cmd_kinds(a) -> int:
@@ -267,7 +282,18 @@ def main(argv=None) -> int:
             p.set_defaults(fn=lambda args, run=run: run(args, _registry(args)))
 
     a = ap.parse_args(argv)
-    return a.fn(a)
+    try:
+        return a.fn(a)
+    except KeyboardInterrupt:
+        print("\nprivacyhawk: stopped", file=sys.stderr)
+        return 130
+    except Exception as e:  # noqa: BLE001  a customer gets one line that says what to correct
+        if os.environ.get("PRIVACYHAWK_DEBUG"):
+            raise
+        what = f"no file or folder at {e.filename}" if isinstance(e, FileNotFoundError) and e.filename else f"{e}" if isinstance(e, (ValueError, OSError)) \
+            else f"{type(e).__name__}: {e}. Set PRIVACYHAWK_DEBUG=1 to see where"
+        print(f"privacyhawk: {what}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

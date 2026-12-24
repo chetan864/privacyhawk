@@ -1,3 +1,4 @@
+import codecs
 import os
 import shutil
 import tempfile
@@ -17,6 +18,24 @@ def limited(it, limit):
 
 def has_ext(target: str, exts) -> bool:
     return "://" not in target and target.lower().endswith(tuple(exts))
+
+
+def text_encoding(path) -> str:
+    """How a text file was saved. Excel's "Unicode Text" and PowerShell write UTF-16, which read as UTF-8 looks empty of data."""
+    with open(path, "rb") as f:
+        head = f.read(4000)
+    if head.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return "utf-16"
+    if len(head) > 3 and head.count(0) * 4 > len(head):       # UTF-16 without its mark: every other byte is zero
+        return "utf-16-le" if head[1:2] == b"\0" else "utf-16-be"
+    return "utf-8-sig"
+
+
+def holds_values(cells) -> bool:
+    """True if a "header" holds someone's details, so it is a first row of data, not names of columns."""
+    from ..detectors import BUILTIN_DETECTORS, IDENTIFIERS
+    dets = [d for d in BUILTIN_DETECTORS if d.id in IDENTIFIERS]
+    return any(d.find(str(c)) for c in cells if c not in (None, "") for d in dets)
 
 
 def scheme_of(target: str) -> str:

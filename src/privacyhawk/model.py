@@ -27,6 +27,7 @@ class Table:
     # Optional, for big data. A reader or plug-in may set any of these; the scan uses them when present.
     sampler: Callable[[int, int], Iterator[tuple]] | None = None   # (n, seed) -> a random sample of rows
     profiler: Callable | None = None   # (detectors, settings) -> TableStats, e.g. counted on a Spark cluster
+    notes: list = field(default_factory=list)  # things the reader left out, told to the person reading the report
     meta: dict = field(default_factory=dict)   # e.g. {"dialect": "snowflake", "query": fn, "relation": "db.t"}
 
     def rows(self, limit: int | None = None) -> Iterator[tuple]:
@@ -148,6 +149,7 @@ class RetentionResult:
     candidates: list[tuple[str, str, int]] = field(default_factory=list)  # key, date, days over
     error: str = ""
     fix: dict = field(default_factory=dict)
+    date_format: str = ""  # how the dates were read, so a fix reads them the same way
 
 
 @dataclass
@@ -162,6 +164,7 @@ class ScanResult:
     findings: list[Finding] = field(default_factory=list)
     retention: list[RetentionResult] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)   # what was left out, such as files of a kind it can't read
     extra: dict = field(default_factory=dict)      # plug-ins add their results here (JSON-safe), by name
     sections: list = field(default_factory=list)   # plug-ins add report sections: (id, title, html)
     cards: list = field(default_factory=list)      # plug-ins add summary cards: (number, label)
@@ -192,6 +195,9 @@ def safe_target(target: str) -> str:
         return target
     try:
         u = urlsplit(target)
+        if "@" in target.split("://", 1)[1] and u.username is None:
+            # a password holding / ? or # moves the end of the address, and would be printed with it
+            return f"{target.split('://', 1)[0]}://(address hidden: write / ? # @ in a password as %2F %3F %23 %40)"
         host = u.hostname or ""
         port = f":{u.port}" if u.port else ""
         return f"{u.scheme}://{host}{port}{u.path}"

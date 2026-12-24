@@ -129,6 +129,7 @@ def _reasons(action: str, laws: list[str], notes: list[str]) -> list[str]:
 
 
 def _ident(name: str) -> str:
+    name = re.sub(r"[\x00-\x1f\x7f]", " ", name)
     return name if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", name) else '"' + name.replace('"', '""') + '"'
 
 
@@ -174,7 +175,8 @@ def scripts(table: str, column: str, action: str, keep: int, source: str, free_t
     if d == "files":
         tbl = tbl.rsplit("/", 1)[-1].rsplit(".", 1)[0]
     t, c = _ident(tbl), _ident(column)
-    head = (f"-- SUGGESTED FIX for {table} . {column}  ({action})\n"
+    one = lambda s: " ".join(re.sub(r"[\x00-\x1f\x7f\u0085\u2028\u2029]", " ", s).split())  # noqa: E731  a name can't leave its comment
+    head = (f"-- SUGGESTED FIX for {one(table)} . {one(column)}  ({action})\n"
             "-- PrivacyHawk never runs this. Review it, test on a copy, take a backup, then run it yourself\n"
             "-- or opt in to the Enterprise one-click fix (preview, approver, backup, undo).\n")
     if d == "files":
@@ -186,7 +188,8 @@ def scripts(table: str, column: str, action: str, keep: int, source: str, free_t
                       f"-- UPDATE {t} SET {c} = REGEXP_REPLACE({c}, '<pattern>', '[removed]');\n")
     elif action in ("mask", "restrict", "review"):
         sql = head + (f"-- 1. Backup\nCREATE TABLE {_ident(tbl + '_backup')} AS SELECT * FROM {t};\n"
-                      f"-- 2. Mask in place (or create a masked view and restrict the base table instead)\n"
+                      f"-- 2. Mask in place (or create a masked view and restrict the base table instead).\n"
+                      f"--    This replaces the whole cell. If cells also hold other words, redact only the value instead.\n"
                       f"UPDATE {t} SET {c} = {_mask_expr(column, keep, d)} WHERE {c} IS NOT NULL;\n")
     elif action in ("tokenize", "encrypt"):
         sql = head + (f"-- 1. Backup\nCREATE TABLE {_ident(tbl + '_backup')} AS SELECT * FROM {t};\n"
@@ -198,12 +201,12 @@ def scripts(table: str, column: str, action: str, keep: int, source: str, free_t
                       f"SELECT COUNT(*) FROM {t} WHERE {c} IS NOT NULL;\n"
                       f"-- If no purpose needs it:\n-- ALTER TABLE {t} DROP COLUMN {c};\n")
     keep_n = max(keep, 0)
-    spark_expr = (f'F.concat(F.lit("XXXXXXXX"), F.expr("right(`{column}`, {keep_n})"))' if keep_n
-                  else 'F.lit("XXXX")')
+    tick = "`" + column.replace("`", "``") + "`"           # inside Spark's quotes, then inside Python's
+    spark_expr = (f'F.concat(F.lit("XXXXXXXX"), F.expr({f"right({tick}, {keep_n})"!r}))' if keep_n else 'F.lit("XXXX")')
     if action in ("tokenize", "encrypt"):
-        spark_expr = f'F.sha2(F.concat(F.lit(salt), F.col("`{column}`").cast("string")), 256)'
+        spark_expr = f'F.sha2(F.concat(F.lit(salt), F.col({tick!r}).cast("string")), 256)'
     if free_text:
-        spark_expr = f'F.regexp_replace(F.col("`{column}`"), r"{pattern or "<pattern>"}", "[removed]")'
+        spark_expr = f'F.regexp_replace(F.col({tick!r}), {pattern or "<pattern>"!r}, "[removed]")'
     pyspark = ("# SUGGESTED FIX, review only. PrivacyHawk never runs this.\n"
                "# Writes a fixed copy; swap it in yourself once checked.\n"
                "from pyspark.sql import SparkSession, functions as F\n"
@@ -249,6 +252,9 @@ def attach(result: ScanResult, settings=None) -> None:
                  "docs": f"{DOCS}#retention",
                  "opt_in": "Suggested only. PrivacyHawk deletes nothing.",
                  "sql": ("-- SUGGESTED FIX, review only. PrivacyHawk never runs this.\n"
+                         + (f"-- STOP: these dates are text written as {x.date_format!r}, so this comparison picks the WRONG rows.\n"
+                            "-- Turn the column into a real date in both statements first.\n" if x.date_format not in ("", "%Y-%m-%d") else
+                            "-- Check first that the column is a real date, or text written like 2026-12-31.\n") +
                          f"CREATE TABLE {_ident(tbl + '_erase_backup')} AS SELECT * FROM {_ident(tbl)} "
                          f"WHERE {_ident(x.date_column)} < '{x.cutoff}';\n"
                          f"DELETE FROM {_ident(tbl)} WHERE {_ident(x.date_column)} < '{x.cutoff}';\n"

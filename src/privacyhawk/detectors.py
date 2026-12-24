@@ -100,7 +100,7 @@ def _ssn(s: str) -> bool:
 BUILTIN_CHECKS: dict[str, Callable[[str], bool]] = {
     "aadhaar": lambda s: len(d := _digits(s)) == 12 and checks.verhoeff_ok(d) and len(set(d)) > 1,
     "luhn": lambda s: 13 <= len(d := _digits(s)) <= 19 and checks.luhn_ok(d) and len(set(d)) > 1,
-    "gstin": checks.gstin_ok,
+    "gstin": lambda s: checks.gstin_ok(s.upper()),
     "iban": checks.iban_ok,
     "nhs": lambda s: checks.nhs_ok(_digits(s)),
     "nric": checks.nric_ok,
@@ -123,6 +123,13 @@ HEALTH_TERMS = (
 
 # ---------- built-in detectors ----------
 
+# Kinds that point at one person by themselves. Used to spot data where a name is expected.
+IDENTIFIERS = {"aadhaar", "pan", "phone_in", "email", "card", "iban", "ssn", "gstin", "abha", "upi"}
+
+# Between groups of digits: a dash or up to three spaces, including the special spaces and invisible characters that come
+# with numbers copied from Word, a PDF or a web page.
+GAP = r"[ \t\u00a0\u1680\u2000-\u200d\u202f\u205f\u2060\u3000\ufeff-]{0,3}"
+
 B = r"(?<![A-Za-z0-9])"  # left boundary for codes
 E = r"(?![A-Za-z0-9])"   # right boundary
 
@@ -133,14 +140,14 @@ def _d(id, label, sens, pattern, check=None, **kw) -> RegexDetector:
 
 BUILTIN_DETECTORS: list[RegexDetector] = [
     # India (DPDP)
-    _d("aadhaar", "Aadhaar number", HIGH, r"(?<![\d-])[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}(?![\d-])", "aadhaar",
+    _d("aadhaar", "Aadhaar number", HIGH, r"(?<![\d-])[2-9]\d{3}" + GAP + r"\d{4}" + GAP + r"\d{4}(?![\d-])", "aadhaar",
        keep_last=4, priority=60, chance_pass=True, note="Verhoeff check digit must pass"),
-    _d("pan", "PAN", HIGH, B + r"[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]" + E, priority=110),
+    _d("pan", "PAN", HIGH, B + r"(?:[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]|[a-z]{3}[abcfghjlpt][a-z]\d{4}[a-z])" + E, priority=110),
     _d("phone_in", "Indian mobile number", MEDIUM,
-       r"(?<![\w+])(?:\+91[ -]?|91[ -]|0)?[6-9]\d{4}[ -]?\d{5}(?!\d)", keep_last=3, priority=80),
+       r"(?<![\w+])(?:\+91" + GAP + r"|91[ -]|0)?[6-9](?:\d{4}" + GAP + r"\d{5}|\d{3}[ -]\d{3}[ -]\d{3})(?!\d)", keep_last=3, priority=80),
     _d("upi", "UPI ID", MEDIUM, r"(?<![\w.@-])[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}(?![\w.@-])", "upi_handle",
        masker="at", keep_last=0, priority=20, note="handle must be a known UPI app or bank"),
-    _d("gstin", "GSTIN", MEDIUM, B + r"\d{2}[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]" + E, "gstin",
+    _d("gstin", "GSTIN", MEDIUM, B + r"(?:\d{2}[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]|\d{2}[a-z]{3}[abcfghjlpt][a-z]\d{4}[a-z][1-9a-z]z[0-9a-z])" + E, "gstin",
        priority=40, note="check digit must pass; a sole proprietor's GSTIN contains their PAN"),
     _d("voter_id", "Voter ID (EPIC)", HIGH, B + r"[A-Z]{3}\d{7}" + E, priority=120),
     _d("passport_in", "Indian passport number", HIGH, B + r"[A-PR-WY][1-9]\d\d{4}[1-9]" + E, priority=130),

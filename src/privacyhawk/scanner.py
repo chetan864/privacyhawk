@@ -8,7 +8,7 @@ import datetime as dt
 
 from . import __version__
 from .config import Settings, col_match, rules_for
-from .detectors import hints_for, mask
+from .detectors import IDENTIFIERS, hints_for, mask
 from .profile import profile_rows
 from .model import HIGH, SENS_ORDER, Finding, RetentionResult, ScanResult, Table
 from .packs import detector_ids, laws_for, scope_label
@@ -128,7 +128,8 @@ def scan_table(table: Table, settings: Settings, as_of: dt.date, registry) -> li
 def check_retention(table: Table, rule, settings: Settings, as_of: dt.date, key_is_personal: bool,
                     max_candidates: int = 100_000) -> RetentionResult:
     cutoff = as_of - dt.timedelta(days=rule.keep_days)
-    res = RetentionResult(table.full_name, rule.date_column, rule.keep_days, cutoff.isoformat(), 0, 0, 0, rule.why)
+    res = RetentionResult(table.full_name, rule.date_column, rule.keep_days, cutoff.isoformat(), 0, 0, 0, rule.why,
+                          date_format=settings.date_format)
     cols_lower = [c.lower() for c in table.columns]
     try:
         di = cols_lower.index(rule.date_column.lower())
@@ -152,6 +153,29 @@ def check_retention(table: Table, rule, settings: Settings, as_of: dt.date, key_
                     key = mask(key, 3)
                 res.candidates.append((key, d.isoformat(), (cutoff - d).days))
     return res
+
+
+def _safe_names(tables: list[Table], registry) -> None:
+    """Names go into every report, so a name that holds somebody's number or address is masked. Two columns with one name get
+    different names, so neither is lost."""
+    dets = [d for k, d in registry.detectors.items() if k in IDENTIFIERS]
+
+    def safe(name):
+        for d in dets:
+            for _, _, raw in d.find(name):
+                name = name.replace(raw, d.mask(raw))
+        return name
+    for t in tables:
+        t.source, t.name, seen, cols = safe(str(t.source)), safe(str(t.name)), set(), []
+        for c in t.columns:
+            base = c = safe(str(c))
+            n = 1
+            while c.lower() in seen:
+                n += 1
+                c = f"{base} ({n})"
+            seen.add(c.lower())
+            cols.append(c)
+        t.columns = cols
 
 
 def _scan_one(table: Table, settings: Settings, registry, as_of: dt.date):
@@ -182,6 +206,9 @@ def scan(tables: list[Table], settings: Settings, registry, as_of: dt.date | Non
     packs = settings.packs(registry)
     result = ScanResult(as_of.isoformat(), settings.region, packs, settings.sample_rows, settings.threshold,
                         __version__)
+    _safe_names(tables, registry)
+    result.notes = [f"{t.full_name}: {n}" for t in tables for n in t.notes]
+    tables = [t for t in tables if t.columns or t.error or not t.notes]
     if settings.workers > 1 and len(tables) > 1:
         # Tables are read in parallel by a bounded pool; results keep the order the tables were given in.
         from concurrent.futures import ThreadPoolExecutor
@@ -196,5 +223,8 @@ def scan(tables: list[Table], settings: Settings, registry, as_of: dt.date | Non
         result.findings.extend(fs)
         result.tables.append(entry)
         result.retention.extend(ret)
+    for rule in settings.retention:                  # a keep-until rule with a typo in it would otherwise pass unseen
+        if not any(rules_for([rule], t) for t in tables):
+            result.errors.append(f"keep-until rule for table {rule.table!r}: no table with that name was scanned")
     result.findings.sort(key=lambda f: (SENS_ORDER[f.sensitivity], f.table, f.column, f.kind))
     return result

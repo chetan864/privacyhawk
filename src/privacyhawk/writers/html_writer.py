@@ -93,6 +93,7 @@ def render_html(r: ScanResult) -> str:
     pack_notes = "".join(f"<li><b>{_e(p.id.upper())}</b> · {_e(p.law)}: {_e(p.retention_note)} "
                          f"<span class='muted'>{_e(p.sensitive_note)}</span></li>" for p in r.packs)
     errors = "".join(f"<li><code>{_e(e)}</code></li>" for e in r.errors)
+    left_out = "".join(f"<li><code>{_e(e)}</code></li>" for e in r.notes)
     sections = "".join(f'<section id="{_e(sid)}"><h2>{_e(title)}</h2>{body}</section>' for sid, title, body in r.sections)
     cards = "".join(f'<div class="kpi"><b>{_e(n)}</b><span>{_e(label)}</span></div>' for n, label in r.cards)
     level = "red" if score >= 60 else "amber" if score >= 25 else "green"
@@ -121,7 +122,7 @@ Leader summary: <a href="summary.html">summary.html</a>.</small></p>
 <h2>Keep-until checks</h2>
 {('<div class="tablewrap"><table><thead><tr><th>Table</th><th>Date column</th><th>Keep for</th><th>Cutoff</th><th>Rows past it</th><th>Notes</th><th>Suggested fix</th></tr></thead><tbody>' + ''.join(ret_rows) + '</tbody></table></div><p class="muted"><small>Rows are listed in past-keep-until.csv. PrivacyHawk deletes nothing.</small></p>') if ret_rows else '<p class="muted">No keep-until rules set. Add [[retention]] rules to privacyhawk.toml.</p>'}
 <h2>What the laws in this scan say about keeping data</h2><ul>{pack_notes}</ul>
-{('<h2>Could not scan</h2><ul>' + errors + '</ul>') if errors else ''}
+{('<h2>Could not scan</h2><ul>' + errors + '</ul>') if errors else ''}{('<h2>Left out</h2><ul>' + left_out + '</ul>') if left_out else ''}
 <footer>Offline scan by PrivacyHawk {_e(r.version)}. Nothing was sent anywhere, and every value shown is masked.
 Sampled the first {r.sample_rows:,} rows of each table. "Right / Not right" marks are kept in this browser only.
 This map supports your compliance work; it is not legal advice.</footer></main>"""
