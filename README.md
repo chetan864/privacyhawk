@@ -221,7 +221,7 @@ why = "Erase after 3 years of inactivity"
 privacyhawk api --source crm=./exports/crm
 ```
 
-This starts a private API on your own computer and prints its token. From any language:
+This starts an open API on your own computer and prints its token. From any language:
 
 ```
 curl http://127.0.0.1:8707/v1/check-text \

@@ -1,4 +1,4 @@
-"""`privacyhawk api`: find personal data from your pipelines, forms or data catalogue, over a private HTTP API.
+"""`privacyhawk api`: find personal data from your pipelines, forms or data catalogue, over an HTTP API you run yourself.
 
 Callers can send text or rows, or name a source the owner allowed. They can't send a database address. Every value comes back masked."""
 from __future__ import annotations
@@ -81,7 +81,7 @@ def _run(a):
 
 
 def setup(sub):
-    p = sub.add_parser("api", help="run a private HTTP API, so your own systems can use PrivacyHawk")
+    p = sub.add_parser("api", help="run an HTTP API on this computer, so your own systems can use PrivacyHawk")
     p.add_argument("--source", action="append", metavar="NAME=ADDRESS", help="a folder or database that callers may scan by name; repeat for more")
     p.add_argument("--config", help="your privacyhawk.toml")
     add_arguments(p, 8707)
