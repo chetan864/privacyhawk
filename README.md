@@ -86,7 +86,7 @@ moving them would save at your prices.
 - Pro includes the savings dashboard and the country check. Nothing is installed on office PCs.
 - Enterprise adds the agent that lends idle PCs and the runner that sends allowed jobs to them. That part is at pilot
   stage: tested with real Spark jobs on Windows, Mac and Linux machines, not yet in a customer's office.
-- Gate isn't in this package. During early access we send it by email on request: chetan.vs9202@gmail.com.
+- Gate isn't in this package. It comes by email with a PrivacyHawk Pro or Enterprise licence.
 
 [See a sample with invented data and try your own numbers](https://chetan864.github.io/privacyhawk/gate/).
 
