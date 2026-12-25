@@ -122,6 +122,8 @@ def scan_table(table: Table, settings: Settings, as_of: dt.date, registry) -> li
                         f.notes.append(f"{minors} of {len(dates)} sampled birth dates are under {limit}. "
                                        f"Children's data needs verifiable parental consent ({laws}).")
                         f.sensitivity = HIGH
+    from .likelihood import apply as rate_likelihood
+    rate_likelihood(out, settings.threshold)
     return out
 
 

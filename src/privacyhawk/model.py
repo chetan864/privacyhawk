@@ -130,6 +130,8 @@ class Finding:
     examples: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     fix: dict = field(default_factory=dict)  # suggested fix: never applied unless the customer opts in
+    likelihood: str = ""   # VERY_UNLIKELY .. VERY_LIKELY, Google Sensitive Data Protection's scale (likelihood.py)
+    likelihood_why: str = ""
 
     @property
     def share(self) -> float:

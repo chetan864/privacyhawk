@@ -78,6 +78,8 @@ def render_html(r: ScanResult) -> str:
             f'<span class="pill {_e(f.scope)}">{_e(f.scope)}</span></td>'
             f'<td><span class="muted">{_e(" ".join(f.laws))}</span></td>'
             f'<td>{_e(f.evidence)}' + (f'<br><small class="muted">{f.hits:,} of {f.checked:,} values</small>' if f.hits else "")
+            + (f'<br><small class="muted" title="{_e(f.likelihood_why)}">{_e(f.likelihood.replace("_", " ").lower())}</small>'
+               if f.likelihood else "")
             + f'</td><td><code>{_e(" | ".join(f.examples)) or "-"}</code></td><td class="notes">{_e(" ".join(f.notes))}'
             f'<div class="fb" title="Was this finding right? Saved in this browser only.">'
             f'<button data-fb="right">Right</button><button data-fb="wrong">Not right</button></div></td>'

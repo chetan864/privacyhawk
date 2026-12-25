@@ -19,7 +19,8 @@ def to_dict(r: ScanResult) -> dict:
         "findings": [{"table": f.table, "column": f.column, "kind": f.kind, "label": f.label,
                       "sensitivity": f.sensitivity, "scope": f.scope, "laws": f.laws, "evidence": f.evidence,
                       "hits": f.hits, "checked": f.checked, "share": round(f.share, 3),
-                      "masked_examples": f.examples, "notes": f.notes, "suggested_fix": f.fix} for f in r.findings],
+                      "masked_examples": f.examples, "notes": f.notes, "suggested_fix": f.fix,
+                      "likelihood": f.likelihood, "likelihood_why": f.likelihood_why} for f in r.findings],
         "retention": [{"table": x.table, "date_column": x.date_column, "keep_days": x.keep_days,
                        "cutoff": x.cutoff, "rows_checked": x.rows_checked, "past_due": x.past_due,
                        "unreadable_dates": x.unreadable_dates, "why": x.why, "error": x.error, "date_format": x.date_format,
@@ -53,11 +54,11 @@ class CsvMapWriter:
         with open(p, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f)
             w.writerow(["table", "column", "what", "sensitivity", "scope", "laws", "found_by", "hits", "checked",
-                        "share", "masked_examples", "notes", "suggested_fix", "why"])
+                        "share", "masked_examples", "notes", "suggested_fix", "why", "likelihood"])
             for x in r.findings:
                 w.writerow(map(safe_cell, [
                     x.table, x.column, x.label, x.sensitivity, x.scope, " ".join(x.laws), x.evidence, x.hits, x.checked, f"{x.share:.0%}",
-                    " | ".join(x.examples), " ".join(x.notes), x.fix.get("summary", ""), " ".join(x.fix.get("reasons", []))]))
+                    " | ".join(x.examples), " ".join(x.notes), x.fix.get("summary", ""), " ".join(x.fix.get("reasons", [])), x.likelihood]))
         return p
 
 

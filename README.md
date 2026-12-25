@@ -104,6 +104,16 @@ Output in `privacyhawk-report/`: `report.html`, `summary.html`, `data-map.csv`, 
 Credentials come from the URL or the usual environment variables and SDK sign-in chains; use a read-only
 database user. Install only the drivers you need: `pip install "privacyhawk[mysql,s3]"`, or `[all]`.
 
+## How sure is each finding?
+
+Every finding carries a likelihood on the five-step scale Google's Sensitive Data Protection uses:
+VERY_UNLIKELY, UNLIKELY, POSSIBLE, LIKELY, VERY_LIKELY. Like Google's hotword rules, the words
+around a match move it: in a table that's the column's own name. A 12-digit number in
+`customer_aadhaar_no` goes one step up; the same number in `order_ref` goes one step down.
+
+The likelihood is in the report, `data-map.csv` (last column) and `scan.json`, with the reason.
+It never drops a finding and never changes your data, so you decide what to look at first.
+
 ## Where it reads
 
 "Tested" means run in PrivacyHawk's test suite against a real local copy of the product (a container,
